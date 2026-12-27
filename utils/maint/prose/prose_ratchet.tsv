@@ -9,6 +9,8 @@
 docs/javascript/mathjax.js	1
 docs/javascript/tessera.js	25
 docs/stylesheets/tessera.css	32
+includes/compute/tessera/service/tessera.service	4
+includes/compute/tessera/service/tessera.socket	1
 repotools.toml	3
 sonar-project.properties	7
 utils/maint/claims/claim_check.py	28
