@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_tessera_serve.c: the system's side of the tessera daemon on Linux and macOS. It holds the daemon's lock, its
 // local socket and the socket that the service manager hands over. It holds the reads and the writes of each peer,

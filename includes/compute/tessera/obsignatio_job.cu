@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_job.cu: the seals of the lanes and of a stream of bits as jobs of the device (obsignatio_lanes_job,
 // obsignatio_bits_job). The host crosses the bytes in, and each job runs in one cooperative launch. The lanes job takes

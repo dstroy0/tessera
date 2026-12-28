@@ -1,4 +1,4 @@
-# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # tessera_sources.sh: sourced by a build script after exact_types.sh of base. It holds the sources of tessera that each
 # system has, for a program that links the client, the measure or the daemon.

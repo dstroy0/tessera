@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_tessera_service.c: the jobs of tessera's service on Linux, under systemd, run with root's rights
 // (tessera_service.h). The daemon goes in /usr/local/bin, which the unit names. The units go in systemd's folder of

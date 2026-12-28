@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_link_calls.h: the link of a tessera client to the system's daemon, which the platform gives in
 // windows_tessera_link.c and posix_tessera_link.c. On Windows the link is the daemon's named pipe, and
