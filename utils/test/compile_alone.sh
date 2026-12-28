@@ -8,7 +8,7 @@
 set -u
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CC="${CC:-clang}"
-source "$TOP/deps/base/includes/program/build_parts/library.sh"
+source "$TOP/deps/export/includes/program/build_parts/library.sh"
 case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*) TARGET="--target=x86_64-pc-windows-msvc" ;;
     *) TARGET="" ;;

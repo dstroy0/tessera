@@ -188,8 +188,8 @@ static int tessera_service_built(const TesseraServiceCfg *args)
 static void tessera_service_account_said(const TesseraServiceCfg *args, const char *path)
 {
     // Explicit cast reads the account's bytes as its text
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_tessera_service_account.text,
-                                                         EMBED_SIZEOF(s_tessera_service_account.text) - 1u);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_tessera_service_account.text,
+                                                             EMBED_SIZEOF(s_tessera_service_account.text) - 1u);
     if (size >= EMBED_SIZEOF(s_tessera_service_account.text))
     {
         return;
