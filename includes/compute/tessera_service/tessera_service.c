@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_service.c: the jobs of the system's tessera daemon as a service (tessera_service.h). The call reads the job's
 // word, builds the daemon with the reader's rights, and runs the job with the system's. A process that holds the rights
-// runs the job itself. Else orior's own program runs again as `tessera-raised`, and writes its account to a file.
+// runs the job itself. Else its own program runs again as `tessera-raised`, and writes its account to a file.
 // This process prints that account once the raised one ends
 #include "tessera_service.h"
 #include "base/pool/pool.h"
@@ -48,12 +48,28 @@ void tessera_service_said(const TesseraServiceCfg *job, const char *text)
     job->say(job->context, text);
 }
 
+// `args->part` as the tree has it: without TESSERA_SERVICE_DEP in the tree of tessera itself, which has no such folder
+static const char *tessera_service_part(const TesseraServicePathCfg *args)
+{
+    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->part, .other = TESSERA_SERVICE_DEP, .cap = POOL_BYTES}))
+    {
+        return args->part;
+    }
+    char folder[PATH_MAX_LEN];
+    VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
+    mmgr_line_put(&line, args->job->root);
+    mmgr_line_put(&line, "/" TESSERA_SERVICE_DEP "includes");
+    const int dep = (mmgr_line_finish(&line) == 0ULL) ||
+                    EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folder);
+    return dep ? args->part : (args->part + (EMBED_SIZEOF(TESSERA_SERVICE_DEP) - 1u));
+}
+
 int tessera_service_path(const TesseraServicePathCfg *args)
 {
     VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->job->root);
     mmgr_line_ch(&line, '/');
-    mmgr_line_put(&line, args->part);
+    mmgr_line_put(&line, tessera_service_part(args));
     if (mmgr_line_finish(&line) == 0ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.path-orior-s-tree",
@@ -163,7 +179,7 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
     return EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
 }
 
-// The daemon built in orior's tree with the reader's own rights, as `harness.py build tessera` builds it. 1, or 0 with
+// The daemon built in the tree with the reader's own rights, as `harness.py build tessera` builds it. 1, or 0 with
 // why
 static int tessera_service_built(const TesseraServiceCfg *args)
 {
@@ -208,7 +224,7 @@ static void tessera_service_account_said(const TesseraServiceCfg *args, const ch
     }
 }
 
-// The job run with the rights that the system prompts the reader for: orior's own program again, as
+// The job run with the rights that the system prompts the reader for: its own program again, as
 // `tessera-raised`. Its account goes to a file in a folder of the reader's own, and this process says it after. 1, or 0
 // with why
 static int tessera_service_raised_run(const TesseraServiceCfg *args)

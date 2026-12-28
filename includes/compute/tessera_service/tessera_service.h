@@ -3,7 +3,7 @@
 // tessera_service.h: the system's tessera daemon as a service of the system (tessera_service.c). A job runs only where
 // the reader asks for it by name, `file tessera <job>`. No build and no test runs one:
 //
-// - install: the daemon built in orior's tree and put in the system's folder of programs, then its service started
+// - install: the daemon built in the tree and put in the system's folder of programs, then its service started
 // - start: the service started
 // - stop: the service stopped. The stop is graceful. The daemon admits no new job, and ends once the jobs that it
 //   holds end. The call waits for that end
@@ -12,7 +12,7 @@
 // - clean: the service stopped as stop stops it, then its files, its user and the daemon's folder removed
 //
 // install, reinstall and clean act only once the daemon ends: each stops the service first and waits. The rights of
-// the system are the reader's to give. Where this process does not hold them, the call runs orior's own program again
+// the system are the reader's to give. Where this process does not hold them, the call runs its own program again
 // as `tessera-raised`, with the rights that the system prompts the reader for. The build runs first, with the
 // reader's own rights. The file of each system runs the job: systemd on Linux, launchd on macOS, and the service
 // manager on Windows (linux_tessera_service.c, macos_tessera_service.c, windows_tessera_service.c)
@@ -27,15 +27,18 @@ typedef struct TesseraServicePathCfg TesseraServicePathCfg;
 
 // the jobs, as the reader names them
 #define TESSERA_SERVICE_JOBS "install, start, stop, reinstall or clean"
-// the folder of the daemon's sources, and of its service's files, in orior's tree. Then the folder that the daemon's
-// build puts it in
-#define TESSERA_SERVICE_SOURCES "deps/tessera/includes/compute/tessera"
-#define TESSERA_SERVICE_FILES "deps/tessera/includes/compute/tessera/service"
+// The folder of tessera in a tree that has it as a dep. The tree of tessera itself has no such folder, and its files
+// are at the top
+#define TESSERA_SERVICE_DEP "deps/tessera/"
+// the folder of the daemon's sources, and of its service's files, in the tree. Then the folder that the daemon's build
+// puts it in
+#define TESSERA_SERVICE_SOURCES TESSERA_SERVICE_DEP "includes/compute/tessera"
+#define TESSERA_SERVICE_FILES TESSERA_SERVICE_SOURCES "/service"
 #define TESSERA_SERVICE_BUILT "build/tessera_host"
 // the name that the service manager of Windows knows the daemon by, which tessera.h names TESSERA_SERVICE_NAME
 #define PLATFORM_TESSERA_SERVICE_NAME "tessera"
 
-// A job: its word, and orior's tree, whose build holds the daemon and whose sources hold the service's files. `say`
+// A job: its word, and the tree, whose build holds the daemon and whose sources hold the service's files. `say`
 // hears each line of its account, with `context`. `bash` puts the path of bash into `path`, sized PATH_MAX_LEN, for the
 // job that builds the daemon. It gives 1, or 0 with why into its `err_msg`. The reason of a failure goes into
 // `err_msg`
@@ -60,7 +63,8 @@ struct TesseraServiceRunCfg
     unsigned long long capacity;
 };
 
-// a path of orior's tree: `part` under the job's root, into `path`, sized PATH_MAX_LEN
+// a path of the tree: `part` under the job's root, into `path`, sized PATH_MAX_LEN. A part under
+// TESSERA_SERVICE_DEP is at the top of a tree that has no such folder
 struct TesseraServicePathCfg
 {
     const TesseraServiceCfg *job;
