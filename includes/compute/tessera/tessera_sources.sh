@@ -18,6 +18,9 @@ PLATFORM_TESSERA_MEASURE=("$TESSERA_TOP/windows_tessera_measure.c" "$TESSERA_TOP
 # the system's side of the tessera daemon: its endpoint, its peers' links, the users of its peers, and the service
 PLATFORM_TESSERA_SERVE=("$TESSERA_TOP/windows_tessera_serve.c" "$TESSERA_TOP/posix_tessera_serve.c")
 
+# the seal of the device and its job, which link with the hash of base (codecs/obsignatio/obsignatio_hash.cu)
+TESSERA_SEAL_SOURCES=("$TESSERA_TOP/obsignatio_seal.cu" "$TESSERA_TOP/obsignatio_job.cu")
+
 # exact_types_device_line: exact_types_device_platform with the job interface of tessera (tessera_job.cu). The interface
 # of tessera crosses the bytes of a job in and out of the pool of the device. 0, or 1 where a source did not compile
 exact_types_device_line()
