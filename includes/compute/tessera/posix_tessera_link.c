@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_tessera_link.c: the link of a tessera client to the system's daemon on Linux and macOS, a local socket. The
 // client checks the owners and the modes of the folders that hold the daemon's endpoint
-#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 #include "tessera_link_calls.h"
 
 #if (!defined(_WIN32))
@@ -32,11 +32,19 @@ TesseraConnect tessera_link_joined(const char *endpoint, unsigned long long *lin
                .bytes =
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
     // the connection closes on exec: a program this process starts never leaves its job open
+#if defined(__APPLE__)
+    const int descriptor = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
+#else
     const int descriptor = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM | KERNEL_SOCK_CLOEXEC, 0);
+#endif
     if (descriptor < 0)
     {
         return TESSERA_CONNECT_FAILED;
     }
+#if defined(__APPLE__)
+    // The socket call of macOS takes no such flag. A second call sets it
+    (void)kernel_fcntl(descriptor, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
+#endif
     if (kernel_connect(descriptor, (const void *)&address, EMBED_SIZEOF(address)) == 0)
     {
         // Explicit cast keeps the descriptor, which is not negative here, as the word that the caller holds
