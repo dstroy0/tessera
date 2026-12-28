@@ -12,7 +12,7 @@ docs/stylesheets/tessera.css	32
 includes/compute/tessera/service/tessera.service	4
 includes/compute/tessera/service/tessera.socket	1
 repotools.toml	3
-sonar-project.properties	7
+sonar-project.properties	5
 utils/maint/claims/claim_check.py	28
 utils/maint/engine/build_engine.ps1	20
 utils/maint/engine/build_gpu_raster.ps1	12
