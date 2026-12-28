@@ -120,6 +120,13 @@ utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
 utils/test/harness_window_test.py	5
 utils/test/harness_wsl.py	23
+utils/test/includes/codecs/obsignatio/obsignatio_job_test.sh	2
+utils/test/includes/codecs/obsignatio/obsignatio_test_properties.cu	2
+utils/test/includes/codecs/obsignatio/obsignatio_test_streams.cu	2
+utils/test/includes/compute/tessera/tessera_burn.c	1
+utils/test/includes/compute/tessera/tessera_crossing_test.sh	1
+utils/test/includes/compute/tessera/tessera_run_test.sh	2
+utils/test/includes/compute/tessera/tessera_socket_probe.c	2
 utils/test/motion_read.py	26
 utils/test/motion_report.py	5
 utils/test/test_motion_read.py	2

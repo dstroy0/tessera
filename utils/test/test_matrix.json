@@ -1,4 +1,54 @@
 {
   "_note": "Single source of truth for tessera's test suites: one env per suite, run as a tessera job by utils/test/harness.py run. NEVER rewrite this file with json.dump: mutate it with harness.py env add/update/remove, or from a script through harness.splice_replace + harness.write_verified.",
-  "envs": {}
+  "envs": {
+    "tessera_crossing": {
+      "desc": "One job through the job interface of tessera: the values and an empty answer cross in, one cooperative launch takes its cells on the device, squares the values, syncs the grid and sums and counts them, decides on the device whether it takes a second cell, and the answer crosses out the host's.",
+      "script": "utils/test/includes/compute/tessera/tessera_crossing_test.sh",
+      "src": [
+        "+<../includes/compute/tessera/tessera_job.*>",
+        "+<../deps/base/includes/platform/platform_device.*>"
+      ],
+      "tests": [
+        "includes/compute/tessera"
+      ]
+    },
+    "daemon": {
+      "desc": "The tessera daemon: ledger, frame, measure, job and tessera_run tests.",
+      "script": "utils/test/includes/compute/tessera/run.sh",
+      "src": [
+        "+<../deps/base/includes/codecs/obsignatio/*>",
+        "+<../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu>",
+        "+<../includes/compute/tessera/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "includes/compute/tessera"
+      ]
+    },
+    "obsignatio": {
+      "desc": "obsignatio, host and device.",
+      "script": "utils/test/includes/codecs/obsignatio/run.sh",
+      "src": [
+        "+<../deps/base/includes/codecs/obsignatio/*>",
+        "+<../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "includes/codecs/obsignatio"
+      ]
+    },
+    "obsignatio_job": {
+      "desc": "The seals of the lanes and of a stream of bits as jobs of the device, their bytes crossed in through tessera and their signa crossed out. The lanes job agrees with obsignatio_lanes node for node, with rows below one chunk and across three chunks. The bits job agrees with obsignatio_bits signum for signum, and an offset past the stream errors both ways.",
+      "script": "utils/test/includes/codecs/obsignatio/obsignatio_job_test.sh",
+      "src": [
+        "+<../deps/base/includes/codecs/obsignatio/*>",
+        "+<../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu>",
+        "+<../includes/compute/tessera/tessera_job.*>",
+        "+<../deps/base/includes/platform/platform_device.*>"
+      ],
+      "tests": [
+        "includes/codecs/obsignatio"
+      ]
+    }
+  }
 }
