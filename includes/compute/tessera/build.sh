@@ -11,10 +11,13 @@
 set -u
 
 DAEMON="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# TOP is the program that has tessera as a dep, and its helpers build tessera. With no such program, TOP is tessera
 TOP="$(cd "$DAEMON/../../.." && pwd)"
+if [ "$(basename "$(dirname "$TOP")")" = deps ]; then
+    TOP="$(cd "$TOP/../.." && pwd)"
+fi
+BASE_INCLUDES="$TOP/deps/base/includes"
 ENGINE="$TOP/src/cu/engine"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
 build_stamp tessera_host
@@ -32,7 +35,7 @@ case "$(uname -s)" in
         HOST_FLAGS=(-Xcompiler -fPIC)
         ;;
 esac
-INCLUDES=(-I "$ENGINE" -I "$TOP/includes/base/exact_types/integers" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
+INCLUDES=(-I "$ENGINE" -I "$BASE_INCLUDES/base/exact_types/integers" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 if command -v nvcc > /dev/null 2>&1; then
     # the seal compiles with -rdc=true for the device of this machine, and the daemon makes no CUDA context
     CAP="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' .')"
@@ -45,7 +48,6 @@ else
     # host, and so is a WSL distribution without CUDA. Each program links the MMgr sources, the platform and the carcer
     # of the pool
     DAEMON_DIRECTORY="$DAEMON"
-    SEAL_DIRECTORY="$TOP/includes/codecs/obsignatio"
     exact_types_compile "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" || exit 1
     LINK=("${EXACT_TYPES_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}")
     compiled()
@@ -70,7 +72,7 @@ else
         RUN_OBJECTS+=("$(compiled "$source")") || exit 1
     done
     SEAL=()
-    for seal in "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/includes/compute/tessera/obsignatio_seal.cu"; do
+    for seal in "$BASE_INCLUDES/codecs/obsignatio/obsignatio_hash.cu" "$DAEMON/obsignatio_seal.cu"; do
         name="$(basename "$seal" .cu)"
         "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 "${INCLUDES[@]}" -c -x c++ "$seal" \
             -o "$OUT/$name.o" || exit 1

@@ -29,8 +29,8 @@ typedef struct TesseraServicePathCfg TesseraServicePathCfg;
 #define TESSERA_SERVICE_JOBS "install, start, stop, reinstall or clean"
 // the folder of the daemon's sources, and of its service's files, in orior's tree. Then the folder that the daemon's
 // build puts it in
-#define TESSERA_SERVICE_SOURCES "includes/compute/tessera"
-#define TESSERA_SERVICE_FILES "includes/compute/tessera/service"
+#define TESSERA_SERVICE_SOURCES "deps/tessera/includes/compute/tessera"
+#define TESSERA_SERVICE_FILES "deps/tessera/includes/compute/tessera/service"
 #define TESSERA_SERVICE_BUILT "build/tessera_host"
 // the name that the service manager of Windows knows the daemon by, which tessera.h names TESSERA_SERVICE_NAME
 #define PLATFORM_TESSERA_SERVICE_NAME "tessera"
