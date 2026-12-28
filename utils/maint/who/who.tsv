@@ -771,3 +771,11 @@ number	source
 0x0302	utils/test/includes/unit/codecs/obsignatio/obsignatio_seal_wrap.cu
 0x0303	utils/test/includes/unit/tessera/tessera_job_wrap.cu
 0x0304	utils/test/includes/unit/tessera/tessera_wrap.cu
+0x0305	deps/base/utils/bench/bench_exact.c
+0x0306	deps/base/utils/bench/bench_exact_arms.c
+0x0307	deps/base/utils/test/src/cu/types/file_defs/kqr/kqr_check.c
+0x0308	deps/base/utils/test/src/cu/types/file_defs/qry/qry_files_check.c
+0x0309	deps/base/utils/test/src/cu/types/file_defs/qry/qry_named_check.c
+0x030a	deps/base/utils/test/src/cu/types/file_defs/qry/qry_rows_check.c
+0x030b	deps/base/utils/test/src/cu/types/file_defs/qry/qry_settled_check.c
+0x030c	deps/base/utils/test/src/cu/types/file_defs/who/who_check.c
