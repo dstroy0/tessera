@@ -18,7 +18,6 @@ if [ "$(basename "$(dirname "$TOP")")" = deps ]; then
 fi
 BASE_INCLUDES="$TOP/deps/base/includes"
 EXPORT_INCLUDES="$TOP/deps/export/includes"
-ENGINE="$TOP/src/cu/engine"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
 build_stamp tessera_host
@@ -36,7 +35,7 @@ case "$(uname -s)" in
         HOST_FLAGS=(-Xcompiler -fPIC)
         ;;
 esac
-INCLUDES=(-I "$ENGINE" -I "$EXPORT_INCLUDES/base/exact_types/integers" -I "$BASE_INCLUDES/base/exact_types/integers" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
+INCLUDES=(-I "$EXPORT_INCLUDES/base/exact_types/integers" -I "$BASE_INCLUDES/base/exact_types/integers" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 if command -v nvcc > /dev/null 2>&1; then
     # the seal compiles with -rdc=true for the device of this machine, and the daemon makes no CUDA context
     CAP="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' .')"
