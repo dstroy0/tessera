@@ -5,5 +5,7 @@ docs/condition_of_use.md	0
 docs/licensing.md	0
 includes/compute/tessera/README.md	124
 theory/README.md	11
+theory/workbooks/tessera/README.md	124
+theory/workbooks/tessera/tessera_scheduler.md	94
 utils/maint/README.md	0
 utils/maint/prose/fixtures/machine_reference.md	45

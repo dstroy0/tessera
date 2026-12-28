@@ -17,15 +17,16 @@ From the repository root:
 
 ```sh
 sh utils/maint/texbuild/build_theory.sh                      # every research paper
-sh utils/maint/texbuild/build_theory.sh workbooks/engine     # one of them
+sh utils/maint/texbuild/build_theory.sh workbooks/tessera     # one of them
 ```
 
-It compiles with xelatex. A research paper is named by its path below `theory/`.
+It compiles with xelatex. A research paper is named by its path below `theory/`, as in `workbooks/tessera`.
 
 Output goes to `build/theory/<research_paper>/` and nothing is written beside the source. A figure a chapter includes from `build/theory/figures/` is reached by a relative path, and that path counts the paper's depth below the repository root.
 
 ## Layout
 
+- `theory/workbooks/` holds the workbooks, one per program. It mirrors `theory/theory/`.
 - `theory/LICENSES/` holds the license texts.
 
 A thought experiment may be wacky. It is classified as wacky and stays wacky until it is measured.

@@ -66,7 +66,7 @@ The system asks for its rights first. Until the service runs, a client finds no 
 - **The service** ([`includes/compute/tessera_service/`](includes/compute/tessera_service)). It has a file for each system.
 - **The tests** ([`utils/test/includes/compute/tessera/`](utils/test/includes/compute/tessera)). They run against a daemon of their own, apart from the system's.
 
-The [workbook](https://github.com/dstroy0/orior/blob/main/theory/workbooks/engine/tessera_scheduler.md) in orior gives the theory of the scheduler.
+The [workbook](theory/workbooks/tessera/tessera_scheduler.md) gives the theory of the scheduler.
 
 ## Licensing
 
