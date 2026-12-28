@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_tessera_link.c: the link of a tessera client to the system's daemon on Windows, the daemon's named pipe. The
 // client grants the daemon's service the rights on its process that the daemon needs, and checks the owner of the pipe
 #include "platform/platform.h"

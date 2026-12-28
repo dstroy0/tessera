@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_serve_calls.h: the system's side of the tessera daemon, which the platform gives in
 // windows_tessera_serve.c and posix_tessera_serve.c. The daemon listens at its endpoint, takes each peer,
 // reads and writes its frames, reads its user, and runs under the service manager. On Windows the endpoint is a named

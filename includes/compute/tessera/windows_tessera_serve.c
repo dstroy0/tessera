@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_tessera_serve.c: the system's side of the tessera daemon on Windows. It holds the daemon's named pipe, its
 // instances and their security, and the reads and the writes of each peer. It also holds the user of a peer's token
 // and the service manager

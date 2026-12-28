@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_tessera_link.c: the link of a tessera client to the system's daemon on Linux and macOS, a local socket. The
 // client checks the owners and the modes of the folders that hold the daemon's endpoint
 #include "cellularum_laboro/cellularum_laboro.h"
