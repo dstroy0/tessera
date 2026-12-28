@@ -60,7 +60,7 @@ the daemon reach that daemon alone, and the run stops it as it ends.
 A client links `tessera_client_*.c`, `tessera_paths.c`, `tessera_frame.c`, `tessera_self.c`, the platform's
 `*_tessera_link.c` and MMgr's line (`verba_scribo/verba_linea.h`). The daemon also links `tessera_ledger.c`,
 `tessera_measure.c`, the platform's `*_tessera_measure.c` and `*_tessera_serve.c`, and obsignatio
-(`includes/codecs/obsignatio/obsignatio_*.cu`), and `pdh` on Windows. On Linux both link `-ldl -lpthread`. It uses obsignatio's host seal (`obsignatio_seal`, `obsignatio_seal_verify`), and it never makes a CUDA
+(`obsignatio_job.cu`, `obsignatio_seal.cu`, and `obsignatio_hash.cu` of base), and `pdh` on Windows. On Linux both link `-ldl -lpthread`. It uses obsignatio's host seal (`obsignatio_seal`, `obsignatio_seal_verify`), and it never makes a CUDA
 context of its own.
 
 Tessera builds on a part with no CUDA toolchain too, the Raspberry Pi first: a run there is a tessera job as it is
@@ -80,7 +80,7 @@ daemon stays as it is: it builds with no CUDA toolchain and makes no CUDA contex
 (`TesseraCall`) in order, each answered (`TesseraAnswer`). A call that could add more than the ledger's rooms hold errors before it changes anything. The host grows the rooms on the device, and the run goes on from that call.
 The device's tessera builds only where `nvcc` is.
 
-`utils/test/includes/compute/tessera/tessera_test.sh` holds the two to each other. It makes one seeded stream of calls of each
+`utils/test/includes/compute/tessera/tessera_test.sh` of orior holds the two to each other. It makes one seeded stream of calls of each
 tessera, round by round: every answer must be the host's field for field, and the ledger each is left with must be
 the host's. The device's ledger starts with rooms of one, and that makes it grow. The test is a job on the device's
 tessera daemon. It is written and has not been built or run.
@@ -475,7 +475,7 @@ every user, and answers at one endpoint. Two daemons would each count a device a
 
 **`file tessera <job>` runs a job of the service,** and only when the reader names it. No build and no test runs
 one (`includes/compute/tessera_service/tessera_service.c`, with a file of each system: `linux_tessera_service.c`,
-`macos_tessera_service.c`, `windows_tessera_service.c` under `includes/platform`):
+`macos_tessera_service.c`, `windows_tessera_service.c` beside it):
 
 | job | what it does |
 |---|---|
