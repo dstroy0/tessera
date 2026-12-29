@@ -938,3 +938,5 @@ number	source
 0x03a9	deps/export/includes/formats/av1/av1_palette.c
 0x03aa	deps/export/utils/test/includes/formats/ac3/test_ac3/test_ac3.c
 0x03ab	deps/export/utils/test/includes/formats/ac3/test_ac3/unity_runner.c
+0x03ac	deps/base/utils/test/includes/codecs/deflate/deflate_libdeflate_check.c
+0x03ad	deps/export/includes/codecs/deflate/deflate_libdeflate.c
