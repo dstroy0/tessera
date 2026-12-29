@@ -912,3 +912,4 @@ number	source
 0x038f	deps/export/includes/formats/av1/av1_write.h
 0x0390	deps/export/utils/test/includes/formats/av1/test_av1/test_av1.c
 0x0391	deps/export/utils/test/includes/formats/av1/test_av1/unity_runner.c
+0x0392	deps/export/includes/formats/av1/av1_strength.c
