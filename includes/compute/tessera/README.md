@@ -249,7 +249,7 @@ the history deliberately.
 
 ## The engine's runs
 
-`track_driver` submits every run through tessera (`cell_tracking/src/track_driver/track_driver.cu`,
+`track_driver` submits every run through tessera (`examples/cell_tracking/src/track_driver/track_driver.cu` of orior,
 `run_job_submit`/`run_job_release`). `--ingest` is one job, and each `--run` part is one job:
 
 - **Signum:** the host BLAKE3 of the part's name, a zero byte, then the effective .cfg.
@@ -296,7 +296,7 @@ is withheld.
 
 ### The sims
 
-Every sim that uses the device is one job too (`sims/cu/sim_job.cu`). It calls `sim_job_submit` before its first
+Every sim that uses the device is one job too (`src/sims/cu/sim_job.cu` of orior). It calls `sim_job_submit` before its first
 device allocation, and `sim_close` releases the job:
 
 - **Signum:** the sim's name and its arguments.
@@ -321,7 +321,7 @@ Each sim's count includes its two tessera checks:
 | chaitin_omega (L 16, on the engine) | 30,256 | 286,425,088 | 16, 0 failed |
 
 Nothing in the repository loads the engine DLL (`build_engine.sh` builds it and nothing calls it), and there is no
-other caller to submit. `cell_tracking/src/cell_shift.c` runs on orior's engine instead of this one.
+other caller to submit. `examples/cell_tracking/src/cell_shift.c` of orior runs on orior's engine instead of this one.
 
 ## Host jobs: the host's processors
 

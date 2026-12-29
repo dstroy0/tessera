@@ -26,7 +26,7 @@ Output goes to `build/theory/<research_paper>/` and nothing is written beside th
 
 ## Layout
 
-- `theory/workbooks/` holds the workbooks, one per program. It mirrors `theory/theory/`.
+- `theory/workbooks/` holds the workbooks, one per program. It mirrors `theory/theory/` of orior.
 - `theory/LICENSES/` holds the license texts.
 
 A thought experiment may be wacky. It is classified as wacky and stays wacky until it is measured.
