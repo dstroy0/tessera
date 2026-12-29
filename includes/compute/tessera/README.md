@@ -80,7 +80,7 @@ daemon stays as it is: it builds with no CUDA toolchain and makes no CUDA contex
 (`TesseraCall`) in order, each answered (`TesseraAnswer`). A call that could add more than the ledger's rooms hold errors before it changes anything. The host grows the rooms on the device, and the run goes on from that call.
 The device's tessera builds only where `nvcc` is.
 
-`utils/test/includes/compute/tessera/tessera_test.sh` of orior holds the two to each other. It makes one seeded stream of calls of each
+`orior/utils/test/includes/compute/tessera/tessera_test.sh` of orior holds the two to each other. It makes one seeded stream of calls of each
 tessera, round by round: every answer must be the host's field for field, and the ledger each is left with must be
 the host's. The device's ledger starts with rooms of one, and that makes it grow. The test is a job on the device's
 tessera daemon. It is written and has not been built or run.
