@@ -484,12 +484,86 @@ static void test_owners(TestResults *results)
     tessera_ledger_close(&ledger);
 }
 
+// the answer of one call to the ledger
+static const TesseraAnswer *test_called(TesseraLedger *ledger, TesseraCall call)
+{
+    static TesseraAnswer s_answer;
+    tessera_ledger_call(ledger, &call, &s_answer);
+    return &s_answer;
+}
+
+// Each call of the ledger through its one entry, which the ledger of the device takes too. The answer holds the
+// decision of the call and the headroom after it. A call that an array cannot take changes nothing and says so
+static void test_calls(TestResults *results)
+{
+    TesseraLedger ledger;
+    test_check(results, !tessera_ledger_open(&ledger, EMBED_NULL) && tessera_ledger_open(&ledger, &s_room));
+    const TesseraAnswer *answer =
+        test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_DEVICE, .capacity = 1000ULL, .in_use = 0ULL});
+    test_check(results, (answer->result == 1ULL) && (answer->headroom == 1000LL));
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_IDLE, .idle_microseconds = 50ULL});
+    test_check(results, answer->result == 1ULL);
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_NEXT});
+    test_check(results, (answer->result == 1ULL) && (answer->root.type == TESSERA_EVENT_IDLE) &&
+                            (answer->root.when == 50ULL));
+    const TesseraJobRequest request = test_request(61ULL, 400ULL);
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_SUBMIT, .request = request});
+    const unsigned long long first = answer->identity;
+    test_check(results, (answer->result == 1ULL) && (first != 0ULL));
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_IDLE, .idle_microseconds = 50ULL});
+    test_check(results, answer->result == 0ULL);
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_ADMIT, .start_limit = TEST_NEVER});
+    test_check(results, (answer->result == 1ULL) && (answer->events[0].type == TESSERA_EVENT_ADMITTED) &&
+                            (answer->events[0].identity == first) && (answer->headroom == 600LL));
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_MEASURE, .identity = first, .used = 500ULL});
+    test_check(results, (answer->result == 1ULL) && (answer->events[0].type == TESSERA_EVENT_GREW) &&
+                            (answer->events[0].identity == first));
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_FIRE, .now = request.sweep_microseconds});
+    test_check(results, (answer->result == 1ULL) && (answer->events[0].type == TESSERA_EVENT_SWEEP) &&
+                            (answer->events[0].identity == first));
+    answer = test_called(&ledger, (TesseraCall){
+                                      .type = TESSERA_CALL_RELEASE, .identity = first, .now = 70ULL, .finished = 1});
+    test_check(results, (answer->result == 1ULL) && (tessera_ledger_job(&ledger, first) == EMBED_NULL));
+    // the recorded peak of 300 puts a job of 400 over its budget, and the override lets it wait
+    TesseraCall remembered = {.type = TESSERA_CALL_REMEMBER};
+    remembered.history.signum = test_signum(62ULL);
+    remembered.history.owner = request.owner;
+    remembered.history.peak = 300ULL;
+    remembered.history.duration = 5ULL;
+    answer = test_called(&ledger, remembered);
+    test_check(results, answer->result == 1ULL);
+    TesseraJobRequest greedy = test_request(62ULL, 400ULL);
+    greedy.signum = remembered.history.signum;
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_SUBMIT, .now = 80ULL, .request = greedy});
+    const unsigned long long second = answer->identity;
+    test_check(results, (answer->result == 1ULL) && (answer->events[0].type == TESSERA_EVENT_OVER_BUDGET));
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_OVERRIDE, .identity = second, .now = 81ULL});
+    test_check(results, (answer->result == 1ULL) &&
+                            (tessera_ledger_job(&ledger, second)->state == TESSERA_JOB_WAITING));
+    // an unknown call decides nothing
+    answer = test_called(&ledger, (TesseraCall){.type = (TesseraCallType)99});
+    test_check(results, (answer->result == 0ULL) && (answer->full == 0));
+    ledger.job_capacity = ledger.job_count;
+    answer = test_called(&ledger, (TesseraCall){.type = TESSERA_CALL_SUBMIT, .now = 90ULL, .request = request});
+    test_check(results, (answer->full == 1) && (answer->identity == 0ULL) && (ledger.job_count == 1ULL));
+    // a release, a measure or an override of an unknown job fails, and an empty heap has no deadline
+    TesseraEvent event;
+    test_check(results, !tessera_ledger_release(&ledger, first, 91ULL, 1) &&
+                            !tessera_ledger_measure(&ledger, first, 1ULL, &event) &&
+                            !tessera_ledger_override(&ledger, first, 91ULL));
+    ledger.heap_count = 0ULL;
+    TesseraDeadline root;
+    test_check(results, !tessera_ledger_next(&ledger, &root) && !tessera_ledger_fire(&ledger, TEST_NEVER, &event));
+    tessera_ledger_close(&ledger);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     TestResults lend = {"a child draws its parent's room", 0ULL, 0ULL};
     TestResults owners = {"each user within its own jobs", 0ULL, 0ULL};
+    TestResults calls = {"each call through one entry", 0ULL, 0ULL};
     TestResults devices = {"one queue over every device", 0ULL, 0ULL};
     TestResults headroom = {"headroom identity", 0ULL, 0ULL};
     TestResults heap = {"deadlines in order", 0ULL, 0ULL};
@@ -511,8 +585,10 @@ int program_main(int word_count, char **words)
     test_devices(&devices);
     test_lend(&lend);
     test_owners(&owners);
+    test_calls(&calls);
     test_report(&lend);
     test_report(&owners);
+    test_report(&calls);
     test_report(&devices);
     test_report(&headroom);
     test_report(&heap);
@@ -523,7 +599,7 @@ int program_main(int word_count, char **words)
     test_report(&refused);
     test_report(&head_results);
     test_report(&finished);
-    const unsigned long long failed = lend.failed + owners.failed + devices.failed + headroom.failed + heap.failed +
+    const unsigned long long failed = calls.failed + lend.failed + owners.failed + devices.failed + headroom.failed + heap.failed +
                                       budget.failed + located.failed + overshoot.failed + idle.failed + refused.failed +
                                       head_results.failed + finished.failed;
     {

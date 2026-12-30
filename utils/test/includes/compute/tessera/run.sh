@@ -277,6 +277,12 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         echo "  build failed: tessera_history_test did not compile"
         FAILED=1
     fi
+    # the calls of the seal that need no device
+    rm -f "$OUT/tessera_seal_test$SUFFIX" "$OUT/tessera_seal_test.$OBJECT"
+    build_host -c "$TEST/tessera_seal_test.c" -o "$OUT/tessera_seal_test.$OBJECT"
+    build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$OUT/tessera_seal_test.$OBJECT" "${SEAL_OBJECTS[@]}" "${DEVICE_LINK[@]}" \
+        "${LONG_PATHS[@]}" -o "$OUT/tessera_seal_test$SUFFIX"
+    run_one tessera_seal_test
     if [ "$PLATFORM_RUN_HOST" != 1 ] && [ "$DEVICE_TOOLCHAIN" = "1" ]; then
         build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$TEST/tessera_job_test.cu" "${CLIENT_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DEVICE_LINK[@]}" \
             "${LONG_PATHS[@]}" \
