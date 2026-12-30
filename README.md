@@ -1,5 +1,13 @@
 # Tessera
 
+[![build](https://github.com/dstroy0/tessera/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/dstroy0/tessera/actions/workflows/build.yml)
+[![sonarcloud](https://github.com/dstroy0/tessera/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/dstroy0/tessera/actions/workflows/sonarcloud.yml)
+[![bounds](https://github.com/dstroy0/tessera/actions/workflows/bounds.yml/badge.svg?branch=main)](https://github.com/dstroy0/tessera/actions/workflows/bounds.yml)
+[![codeql](https://github.com/dstroy0/tessera/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dstroy0/tessera/actions/workflows/codeql.yml)
+[![docs](https://github.com/dstroy0/tessera/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/dstroy0/tessera/actions/workflows/docs.yml)
+[![quality gate](https://sonarcloud.io/api/project_badges/measure?project=dstroy0_tessera&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dstroy0_tessera)
+[![coverage](https://sonarcloud.io/api/project_badges/measure?project=dstroy0_tessera&metric=coverage)](https://sonarcloud.io/component_measures?id=dstroy0_tessera&metric=coverage)
+
 Tessera shares the memory of a GPU and the processors of its host between programs. Each program asks for what it needs, and a daemon admits it when that fits. A job that does not fit waits for its turn, and does not fail halfway for want of memory.
 
 - **One daemon for a system.** Every job of every user goes through it. The daemon learns each user from the kernel, and not from the job.

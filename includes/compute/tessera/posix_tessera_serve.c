@@ -90,6 +90,11 @@ TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link,
     {
         return TESSERA_ACCEPT_DROPPED;
     }
+#if defined(KERNEL_SO_NOSIGPIPE)
+    // The send of macOS has no flag for it. The socket takes the option, and a write to a client that went gives an error
+    const int unsignaled = 1;
+    (void)kernel_setsockopt(accepted, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &unsignaled, EMBED_SIZEOF(unsignaled));
+#endif
     // the peer's process, as the kernel reports it for the socket, and the wake of the peer's thread
     unsigned int named_pid = 0u;
     int wake[2] = {-1, -1};

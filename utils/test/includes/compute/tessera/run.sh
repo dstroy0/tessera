@@ -302,6 +302,17 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         FAILED=1
     fi
 
+    # the jobs of the host's processors, from the client to the daemon, which need no device
+    rm -f "$OUT/tessera_host_job_test$SUFFIX" "$OUT/tessera_host_job_test.$OBJECT"
+    build_host -c "$TEST/tessera_host_job_test.c" -o "$OUT/tessera_host_job_test.$OBJECT"
+    build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$OUT/tessera_host_job_test.$OBJECT" "${CLIENT_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" \
+        "${DEVICE_LINK[@]}" "${LONG_PATHS[@]}" -o "$OUT/tessera_host_job_test$SUFFIX"
+    if daemon_started; then
+        run_one tessera_host_job_test
+    else
+        FAILED=1
+    fi
+
     # the host's processors: tessera_run holds a host ticket around its command, beside the daemon it starts
     rm -f "$OUT/tessera_run$SUFFIX" "$OUT/tessera_burn$SUFFIX"
     RUN_OBJECTS=()
@@ -328,6 +339,17 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
                 bash "$TEST/tessera_trust_test.sh" "$OUT/tessera_run$SUFFIX" "$(dirname "$ENDPOINT")" "$OUT/trust_records"
                 STATUS=$?
                 echo "  tessera_trust_test exit $STATUS"
+                [ "$STATUS" -eq 0 ] || FAILED=1
+                # the last test stops the run's daemon, whose own end gives the exit code
+                bash "$TEST/tessera_daemon_test.sh" "$OUT/tessera_daemon$SUFFIX" "$OUT/tessera_run$SUFFIX" \
+                    "$OUT/tessera_burn$SUFFIX" "$DAEMON_STATE" "$DAEMON_PID" "$OUT/daemon_test"
+                STATUS=$?
+                echo "  tessera_daemon_test exit $STATUS"
+                [ "$STATUS" -eq 0 ] || FAILED=1
+                wait "$DAEMON_PID"
+                STATUS=$?
+                DAEMON_PID=""
+                echo "  the run's daemon exit $STATUS"
                 [ "$STATUS" -eq 0 ] || FAILED=1
                 ;;
         esac

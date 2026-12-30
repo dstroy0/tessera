@@ -99,6 +99,8 @@ void test_a_read_ends_where_the_daemon_goes(void)
     unsigned char got[8];
     tessera_peer_closed(&s_peer);
     TEST_ASSERT_FALSE(tessera_link_read(s_link, got, 4u));
+    // a write to a daemon that went fails, and no signal ends the process of the client
+    TEST_ASSERT_FALSE(tessera_link_written(s_link, got, 4u));
     tessera_link_closed(s_link);
     // no link closes, writes or reads nothing
     tessera_link_closed(TESSERA_LINK_NONE);

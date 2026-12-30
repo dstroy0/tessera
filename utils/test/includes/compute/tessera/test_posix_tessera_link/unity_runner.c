@@ -118,15 +118,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/includes/compute/tessera/test_posix_tessera_link/test_posix_tessera_link.c");
   run_test(test_bytes_go_both_ways_over_a_link, "test_bytes_go_both_ways_over_a_link", 67);
   run_test(test_a_read_ends_where_the_daemon_goes, "test_a_read_ends_where_the_daemon_goes", 95);
-  run_test(test_a_client_joins_no_endpoint_that_is_absent_or_too_long, "test_a_client_joins_no_endpoint_that_is_absent_or_too_long", 111);
-  run_test(test_a_client_trusts_an_endpoint_that_no_other_user_writes, "test_a_client_trusts_an_endpoint_that_no_other_user_writes", 124);
-  run_test(test_one_daemon_holds_the_lock_and_the_endpoint, "test_one_daemon_holds_the_lock_and_the_endpoint", 149);
-  run_test(test_an_endpoint_in_no_folder_does_not_bind, "test_an_endpoint_in_no_folder_does_not_bind", 170);
-  run_test(test_a_socket_that_the_service_manager_handed_over_is_refused_whole, "test_a_socket_that_the_service_manager_handed_over_is_refused_whole", 177);
-  run_test(test_a_peer_has_its_user_and_wakes, "test_a_peer_has_its_user_and_wakes", 202);
-  run_test(test_no_service_manager_of_this_system_dispatches_the_daemon, "test_no_service_manager_of_this_system_dispatches_the_daemon", 226);
-  run_test(test_a_process_is_watched_while_it_lives, "test_a_process_is_watched_while_it_lives", 238);
-  run_test(test_this_system_has_no_counters_of_its_own, "test_this_system_has_no_counters_of_its_own", 262);
+  run_test(test_a_client_joins_no_endpoint_that_is_absent_or_too_long, "test_a_client_joins_no_endpoint_that_is_absent_or_too_long", 113);
+  run_test(test_a_client_trusts_an_endpoint_that_no_other_user_writes, "test_a_client_trusts_an_endpoint_that_no_other_user_writes", 126);
+  run_test(test_one_daemon_holds_the_lock_and_the_endpoint, "test_one_daemon_holds_the_lock_and_the_endpoint", 151);
+  run_test(test_an_endpoint_in_no_folder_does_not_bind, "test_an_endpoint_in_no_folder_does_not_bind", 172);
+  run_test(test_a_socket_that_the_service_manager_handed_over_is_refused_whole, "test_a_socket_that_the_service_manager_handed_over_is_refused_whole", 179);
+  run_test(test_a_peer_has_its_user_and_wakes, "test_a_peer_has_its_user_and_wakes", 204);
+  run_test(test_no_service_manager_of_this_system_dispatches_the_daemon, "test_no_service_manager_of_this_system_dispatches_the_daemon", 228);
+  run_test(test_a_process_is_watched_while_it_lives, "test_a_process_is_watched_while_it_lives", 240);
+  run_test(test_this_system_has_no_counters_of_its_own, "test_this_system_has_no_counters_of_its_own", 264);
 
   return UNITY_END();
 }

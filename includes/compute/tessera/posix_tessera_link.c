@@ -45,6 +45,11 @@ TesseraConnect tessera_link_joined(const char *endpoint, unsigned long long *lin
     // The socket call of macOS takes no such flag. A second call sets it
     (void)kernel_fcntl(descriptor, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
 #endif
+#if defined(KERNEL_SO_NOSIGPIPE)
+    // The send of macOS has no flag for it. The socket takes the option, and a write to a daemon that went gives an error
+    const int unsignaled = 1;
+    (void)kernel_setsockopt(descriptor, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &unsignaled, EMBED_SIZEOF(unsignaled));
+#endif
     if (kernel_connect(descriptor, (const void *)&address, EMBED_SIZEOF(address)) == 0)
     {
         // Explicit cast keeps the descriptor, which is not negative here, as the word that the caller holds
@@ -103,7 +108,9 @@ int tessera_link_written(unsigned long long link, const unsigned char *bytes, un
     int ok = 1;
     while (ok && (sent < size))
     {
-        const kernel_ssize moved = kernel_write(tessera_link_descriptor(link), bytes + sent, size - sent);
+        // a daemon that went gives an error here, and no signal ends this process
+        const kernel_ssize moved =
+            kernel_send(tessera_link_descriptor(link), bytes + sent, size - sent, KERNEL_MSG_NOSIGNAL);
         if ((moved < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
