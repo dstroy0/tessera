@@ -307,10 +307,32 @@ def sanitize_env(sanitize, report_path, env):
     return env
 
 
-def coverage_words():
-    """The compile and link flags of a suite built for coverage, matching ORIOR_COVERAGE in ui/cli/build.sh."""
+def coverage_words(root):
+    """The compile and link flags of a suite built for coverage, matching ORIOR_COVERAGE in ui/cli/build.sh. The library
+    of a tree with no command line is bitcode, and lld links it."""
     words = ["-O0", "-g", "--coverage", "-fprofile-update=atomic"]
-    return words + ["-fuse-ld=lld"] if sys.platform == "win32" else words
+    if sys.platform == "win32":
+        return words + ["-fuse-ld=lld"]
+    return words + [word for word in link_words(root) if word.startswith("-fuse-ld=")]
+
+
+# The runtime of clang's counters for a program of Linux, which links no C library
+GCOV_RUNTIME = os.path.join("deps", "base", "includes", "platform", "posix", "linux", "linux_gcov.c")
+
+
+def coverage_runtime(root, target, run):
+    """The object of GCOV_RUNTIME, compiled in `run` with no counters of its own, in a list for the link. The list is
+    empty for a target that is not Linux. None where the object did not compile."""
+    if not target.endswith(("-linux-gnu", "-linux-musl")):
+        return []
+    built = os.path.join(run, "linux_gcov.o")
+    command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", "-O2", "-g", *compile_words(root),
+               "-c", os.path.join(root, GCOV_RUNTIME), "-o", built]
+    compiled = subprocess.run(command, capture_output=True, text=True, check=False)
+    if compiled.returncode != 0:
+        print("  the runtime of the counters did not compile:\n%s" % compiled.stderr, flush=True)
+        return None
+    return [built]
 
 
 def run_folder(root, build_suffix):
@@ -597,7 +619,13 @@ def coverage_built(root, names, library_built):
     unity = unity_folder(root)
     run = run_folder(root, COVERAGE)
     os.makedirs(run, exist_ok=True)
-    flags = coverage_words()
+    flags = coverage_words(root)
+    # The library of a command line has the runtime of the counters. The library of suite_library.sh does not
+    if not os.path.isfile(os.path.join(root, "ui", "cli", "build.sh")):
+        runtime = coverage_runtime(root, target, run)
+        if runtime is None:
+            return 1
+        libraries = runtime + libraries
     # coverage_ran finds each program by the suite's name alone, and a coverage build carries no key
     keys = None
     failing = []

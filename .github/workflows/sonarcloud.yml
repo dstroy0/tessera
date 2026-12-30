@@ -1,8 +1,10 @@
 # tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# SonarQube Cloud analysis. A person starts it by hand. Settings are in
-# sonar-project.properties.
+# SonarQube Cloud analysis, on each push to main and each pull request. Settings are in sonar-project.properties.
+#
+# The job runs the suites with gcov's counters, and the scanner reads their report. A suite that fails stops the job
+# before the scan.
 #
 # The scanner reads C through a compile database, which clangd_database.py writes. Without it the scanner skips
 # the C files.
@@ -13,8 +15,11 @@
 
 name: sonarcloud
 
-# The scan starts by hand until the repository has sources and its project on SonarCloud.
 on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -29,7 +34,7 @@ jobs:
   scan:
     name: Analyze
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     # A pull request from a fork has no secrets, and its scan would fail with no token.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
@@ -44,26 +49,43 @@ jobs:
         with:
           python-version: "3.12"
 
+      # llvm has the llvm-cov that reads the counts of clang, and gcc has the gcov that reads its own
       - name: Linux libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libssl-dev build-essential clang clangd lld llvm cmake ninja-build ruby xvfb fonts-dejavu-core
+          sudo apt-get install -y build-essential clang lld llvm cmake ninja-build ruby
+          python -m pip install gcovr==8.9
 
-      # The CUDA compiler and headers from NVIDIA's repository. The scanner reads each .cu of src as clang reads CUDA,
-      # and clang finds the headers and libdevice under CUDA_PATH.
-      - name: CUDA toolkit
+      # The harness runs each suite of the matrix as a job of the system's daemon. The units of service/ install it, as
+      # the README of tessera says
+      - name: The daemon of the system
         run: |
-          mkdir -p build/sonarqube
-          wget -q -O build/sonarqube/cuda-keyring.deb https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
-          sudo dpkg -i build/sonarqube/cuda-keyring.deb
-          sudo apt-get update
-          sudo apt-get install -y cuda-nvcc-12-6 cuda-cudart-dev-12-6 cuda-cccl-12-6
-          echo "CUDA_PATH=/usr/local/cuda-12.6" >> "$GITHUB_ENV"
+          bash includes/compute/tessera/build.sh
+          sudo install -m 755 build/tessera_host/tessera_daemon /usr/local/bin/tessera_daemon
+          sudo install -m 644 includes/compute/tessera/service/tessera.service includes/compute/tessera/service/tessera.socket /etc/systemd/system/
+          sudo systemctl daemon-reload
+          sudo systemctl enable --now tessera.socket
+
+      # The runner has no device, and --host leaves out the tests that measure one
+      - name: The suites of the matrix, with counters
+        run: python utils/test/harness.py run --coverage --host --verbose daemon
+
+      - name: The log of a suite that failed
+        if: failure()
+        run: tail -n 200 build/harness/*.log
+
+      - name: The Unity suites, with counters
+        run: |
+          python utils/test/harness.py cli coverage build --own
+          python utils/test/harness.py cli coverage test --own
+
+      - name: The coverage report
+        run: python utils/test/harness.py cli coverage report
 
       # Each .c, .cu and .cpp of the folders of sources gets an entry as clang compiles it, and the analyzer
-      # reads it. MMgr and embedded_types get no entry.
+      # reads it. MMgr and embedded_types get no entry. The analyzer skips CUDA, and thus each .cu goes as C++ for the host.
       - name: The compile database
-        run: python -I utils/maint/engine/clangd_database.py --under includes --out build/sonarqube/compile_commands.json
+        run: python -I utils/maint/engine/clangd_database.py --no-toolchain --cuda-as-host --under includes --out build/sonarqube/compile_commands.json
 
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8

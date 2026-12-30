@@ -21,6 +21,10 @@
 # embedded_types, because each one has its own repository and scan. The workflow also gives --merge with the database
 # of the build wrapper, and --out with the file that the scanner reads. The bounds check of utils/maint/source reads C
 # alone and gives --no-toolchain, which asks imp for no toolkit, and thus builds no imp.
+#
+# The analyzer of the scanner skips an entry that has CUDA as its language. The workflow gives --cuda-as-host, and each
+# .cu then goes as C++20 with no __CUDACC__. The analyzer reads the host arm of the source, as a host with no nvcc
+# compiles it.
 import argparse
 import json
 import os
@@ -190,6 +194,8 @@ def arguments():
                         help="a database of a build; its entries stay, and a translation unit it does not have gets one")
     parser.add_argument("--no-toolchain", action="store_true",
                         help="ask imp for no CUDA and no MSVC; a CUDA entry gets no toolkit, for a reader of C alone")
+    parser.add_argument("--cuda-as-host", action="store_true",
+                        help="give each .cu as C++20 for the host, for an analyzer that reads no CUDA")
     return parser.parse_args()
 
 
@@ -250,6 +256,9 @@ def main():
     c_flags = ["clang", "-xc", "-std=c11"]
     # A .cpp source is host C++ and can use the CUDA driver's headers.
     cxx_flags = ["clang++", "-xc++", "-std=c++17"] + (["-isystem", cuda + "/include"] if cuda else [])
+    # the flags that a host with no nvcc gives the seal (includes/compute/tessera/build.sh)
+    if options.cuda_as_host:
+        cuda_flags = ["clang++", "-xc++", "-std=c++20"]
     flags_of = {"c": c_flags, "cuda": cuda_flags, "c++": cxx_flags}
     bounds = [slashed(os.path.join(ROOT, folder)) + "/" for folder in options.under]
     entries = []
@@ -268,8 +277,9 @@ def main():
         scoped = [flag for each in scopes_of(scope_of(path))[:-1] for flag in folders.get(each, [])]
         entries.append({"directory": slashed(ROOT), "file": path,
                         "arguments": flags_of[type] + host + scoped + includes + ["-c", path]})
-    print("  %d entries (%d as CUDA for %s, %d as C11, %d as C++17), %d include directories, CUDA at %s"
-          % (len(entries), counts["cuda"], architecture, counts["c"], counts["c++"],
+    print("  %d entries (%d as %s, %d as C11, %d as C++17), %d include directories, CUDA at %s"
+          % (len(entries), counts["cuda"], "C++20 for the host" if options.cuda_as_host else "CUDA for " + architecture,
+             counts["c"], counts["c++"],
              sum(len(each) for each in folders.values()), cuda or "none found"))
     if options.merge:
         entries = merged(options.merge, entries)

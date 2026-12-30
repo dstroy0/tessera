@@ -103,6 +103,8 @@ typedef struct TesseraPeer
     TesseraFrame out_frames[TESSERA_PEER_OUT_SLOTS];
     embed_u32 out_ticket;
     embed_u32 out_taken;
+    // the cell of the pool that holds the peer, which the release takes (daemon_peer_taken)
+    void *cell;
 } TesseraPeer;
 
 // The system's one daemon. It holds its one ledger of every job on every device, and the devices by their index in
@@ -161,6 +163,12 @@ static void daemon_peer_delivered(TesseraPeer *peer);
 static void daemon_thread_run(void *unused);
 
 static int daemon_peer_start(TesseraPeer *peer, unsigned long long pid);
+
+// a peer of zeros in a cell of its own, or EMBED_NULL where the pool cannot meet the cell
+static TesseraPeer *daemon_peer_taken(void);
+
+// the cell of `peer` given back, where `peer` is not EMBED_NULL
+static void daemon_peer_released(TesseraPeer *peer);
 
 // `--idle <microseconds> --state <folder>`: the idle time into `idle`, and the daemon's own folder into `root`
 static int daemon_arguments(int count, char **arguments, unsigned long long *idle, char *root);
@@ -431,11 +439,7 @@ static int daemon_run(int count, char **arguments)
         }
         // Once the system asks the daemon to stop, it takes no new connection, and the client errs. The peer lasts
         // past this call until the daemon closes it. No call below the daemon holds that life: the persistent tier
-        TesseraPeer *const peer =
-            daemon_stopping()
-                ? EMBED_NULL
-                : (TesseraPeer *)platform_cell_cleared(1u, EMBED_SIZEOF(TesseraPeer), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_PERSISTENT);
+        TesseraPeer *const peer = daemon_stopping() ? EMBED_NULL : daemon_peer_taken();
         if (peer != EMBED_NULL)
         {
             peer->link = link;
@@ -446,7 +450,7 @@ static int daemon_run(int count, char **arguments)
         if (!named || !daemon_peer_start(peer, pid))
         {
             tessera_peer_closed(&link);
-            platform_cell_released(peer, platform_place_g_program_owner);
+            daemon_peer_released(peer);
         }
     }
 }
@@ -949,6 +953,32 @@ static int daemon_peer_written(TesseraPeer *peer)
     }
 }
 
+// The rings of a peer align its record to 64 bytes, and a cell of the pool starts at a word. The cell has the bytes to
+// reach the next place of that alignment
+static TesseraPeer *daemon_peer_taken(void)
+{
+    const embed_word past = EMBED_ALIGNOF(TesseraPeer) - 1u;
+    unsigned char *const cell = (unsigned char *)platform_cell_cleared(
+        1u, EMBED_SIZEOF(TesseraPeer) + past, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (cell == EMBED_NULL)
+    {
+        return EMBED_NULL;
+    }
+    // Explicit casts read the address of the cell as a number, and the aligned place in the cell as a peer
+    const embed_word skipped = (embed_word)((past + 1u - ((embed_address)cell & past)) & past);
+    TesseraPeer *const peer = (TesseraPeer *)(void *)(cell + skipped);
+    peer->cell = cell;
+    return peer;
+}
+
+static void daemon_peer_released(TesseraPeer *peer)
+{
+    if (peer != EMBED_NULL)
+    {
+        platform_cell_released(peer->cell, platform_place_g_program_owner);
+    }
+}
+
 // the arrival of `peer`, on the daemon's thread: the peer joins the list
 static void daemon_peer_arrived(TesseraPeer *peer)
 {
@@ -983,7 +1013,7 @@ static void daemon_peer_gone(TesseraPeer *peer)
     platform_worker_joined(&peer->worker);
     tessera_process_release(peer->process);
     tessera_peer_closed(&peer->link);
-    platform_cell_released(peer, platform_place_g_program_owner);
+    daemon_peer_released(peer);
 }
 
 // The message of the ticket `ticket` popped and handled on the daemon's thread, and its place released: 1, or 0 where
