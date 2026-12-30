@@ -111,8 +111,8 @@ _Static_assert(EMBED_SIZEOF(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a fr
     TESSERA_EXPORT int tessera_device_names_host(const unsigned char device[TESSERA_DEVICE_BYTES]);
 
     // the logical processors that host jobs run on: every one but those of the last cores of the host. Those stay for
-    // the desktop (two, or $TESSERA_HOST_RESERVED_CORES, and never every core). The return is 0 where the call could
-    // not read the cores of the host
+    // the desktop (two, or $TESSERA_HOST_RESERVED_CORES, and never every core). Each processor counts as a core where
+    // the system names no cores, as macOS does not. The return is 0 where the call could read neither
     TESSERA_EXPORT unsigned long long tessera_self_host_mask(void);
 
     typedef struct

@@ -15,7 +15,7 @@ extern void test_no_bytes_are_read_where_dxcore_fails(void);
 extern void test_a_device_of_zeros_names_the_host(void);
 extern void test_the_last_two_cores_stay_with_the_host(void);
 extern void test_the_environment_names_the_cores_that_stay(void);
-extern void test_a_host_whose_cores_do_not_read_gives_none(void);
+extern void test_each_processor_is_a_core_where_the_system_names_no_cores(void);
 
 
 /*=======Mock Management=====*/
@@ -97,7 +97,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_environment_names_the_cores_that_stay");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_host_whose_cores_do_not_read_gives_none");
+      UnityPrint("  test_each_processor_is_a_core_where_the_system_names_no_cores");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -105,13 +105,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/compute/tessera/test_tessera_self/test_tessera_self.c");
-  run_test(test_the_release_of_the_kernel_tells_a_paravirtual_device, "test_the_release_of_the_kernel_tells_a_paravirtual_device", 164);
-  run_test(test_the_bytes_of_this_process_come_from_the_adapter_that_the_caller_names, "test_the_bytes_of_this_process_come_from_the_adapter_that_the_caller_names", 181);
-  run_test(test_no_bytes_are_read_where_dxcore_fails, "test_no_bytes_are_read_where_dxcore_fails", 201);
-  run_test(test_a_device_of_zeros_names_the_host, "test_a_device_of_zeros_names_the_host", 225);
-  run_test(test_the_last_two_cores_stay_with_the_host, "test_the_last_two_cores_stay_with_the_host", 235);
-  run_test(test_the_environment_names_the_cores_that_stay, "test_the_environment_names_the_cores_that_stay", 240);
-  run_test(test_a_host_whose_cores_do_not_read_gives_none, "test_a_host_whose_cores_do_not_read_gives_none", 253);
+  run_test(test_the_release_of_the_kernel_tells_a_paravirtual_device, "test_the_release_of_the_kernel_tells_a_paravirtual_device", 175);
+  run_test(test_the_bytes_of_this_process_come_from_the_adapter_that_the_caller_names, "test_the_bytes_of_this_process_come_from_the_adapter_that_the_caller_names", 192);
+  run_test(test_no_bytes_are_read_where_dxcore_fails, "test_no_bytes_are_read_where_dxcore_fails", 212);
+  run_test(test_a_device_of_zeros_names_the_host, "test_a_device_of_zeros_names_the_host", 236);
+  run_test(test_the_last_two_cores_stay_with_the_host, "test_the_last_two_cores_stay_with_the_host", 246);
+  run_test(test_the_environment_names_the_cores_that_stay, "test_the_environment_names_the_cores_that_stay", 251);
+  run_test(test_each_processor_is_a_core_where_the_system_names_no_cores, "test_each_processor_is_a_core_where_the_system_names_no_cores", 264);
 
   return UNITY_END();
 }

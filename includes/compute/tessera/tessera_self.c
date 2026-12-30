@@ -126,10 +126,28 @@ int tessera_device_names_host(const unsigned char device[TESSERA_DEVICE_BYTES])
            TESSERA_DEVICE_BYTES;
 }
 
+// The cores of the host into `cores`, each as the mask of its logical processors. The answer is their count. macOS
+// names no cores, and each processor then counts as a core of its own
+static unsigned int tessera_self_cores(unsigned long long cores[TESSERA_SELF_CORES])
+{
+    const unsigned int named = platform_processor_cores(cores, TESSERA_SELF_CORES);
+    if (named != 0u)
+    {
+        return named;
+    }
+    const unsigned int processors = platform_processors();
+    const unsigned int count = (processors < TESSERA_SELF_CORES) ? processors : TESSERA_SELF_CORES;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        cores[at] = 1ULL << at;
+    }
+    return count;
+}
+
 unsigned long long tessera_self_host_mask(void)
 {
     unsigned long long cores[TESSERA_SELF_CORES];
-    const unsigned int count = platform_processor_cores(cores, TESSERA_SELF_CORES);
+    const unsigned int count = tessera_self_cores(cores);
     if (count == 0u)
     {
         return 0ULL;

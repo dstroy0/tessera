@@ -125,8 +125,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_socket_that_the_service_manager_handed_over_is_refused_whole, "test_a_socket_that_the_service_manager_handed_over_is_refused_whole", 179);
   run_test(test_a_peer_has_its_user_and_wakes, "test_a_peer_has_its_user_and_wakes", 204);
   run_test(test_no_service_manager_of_this_system_dispatches_the_daemon, "test_no_service_manager_of_this_system_dispatches_the_daemon", 228);
-  run_test(test_a_process_is_watched_while_it_lives, "test_a_process_is_watched_while_it_lives", 240);
-  run_test(test_this_system_has_no_counters_of_its_own, "test_this_system_has_no_counters_of_its_own", 264);
+  run_test(test_a_process_is_watched_while_it_lives, "test_a_process_is_watched_while_it_lives", 239);
+  run_test(test_this_system_has_no_counters_of_its_own, "test_this_system_has_no_counters_of_its_own", 263);
 
   return UNITY_END();
 }

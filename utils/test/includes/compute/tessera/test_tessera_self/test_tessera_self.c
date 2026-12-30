@@ -80,6 +80,15 @@ static unsigned int cores_given(unsigned long long *cores, unsigned int capacity
     return s_core_count;
 }
 
+// the processors that the system runs threads on
+static unsigned int s_processors;
+
+static unsigned int processors_given(void)
+{
+    return s_processors;
+}
+
+#define platform_processors processors_given
 #define platform_file_open file_open_given
 #define platform_file_text_read file_text_given
 #define platform_file_close file_close_given
@@ -88,6 +97,7 @@ static unsigned int cores_given(unsigned long long *cores, unsigned int capacity
 #define platform_library_closed closed_given
 #define platform_processor_cores cores_given
 #include "compute/tessera/tessera_self.c"
+#undef platform_processors
 #undef platform_file_open
 #undef platform_file_text_read
 #undef platform_file_close
@@ -147,6 +157,7 @@ void setUp(void)
     s_enumerate_status = 0;
     s_query_status = 0;
     s_adapter_count = 1u;
+    s_processors = 8u;
     s_core_count = 4u;
     s_cores[0] = 0x11ULL;
     s_cores[1] = 0x22ULL;
@@ -250,8 +261,15 @@ void test_the_environment_names_the_cores_that_stay(void)
     TEST_ASSERT_EQUAL_HEX64(0x11ULL, tessera_self_host_mask());
 }
 
-void test_a_host_whose_cores_do_not_read_gives_none(void)
+void test_each_processor_is_a_core_where_the_system_names_no_cores(void)
 {
     s_core_count = 0u;
+    TEST_ASSERT_EQUAL_HEX64(0x3fULL, tessera_self_host_mask());
+    s_processors = 1u;
+    TEST_ASSERT_EQUAL_HEX64(0x1ULL, tessera_self_host_mask());
+    // the mask holds sixty-four processors
+    s_processors = 100u;
+    TEST_ASSERT_EQUAL_HEX64(~0ULL >> 2u, tessera_self_host_mask());
+    s_processors = 0u;
     TEST_ASSERT_EQUAL_HEX64(0ULL, tessera_self_host_mask());
 }

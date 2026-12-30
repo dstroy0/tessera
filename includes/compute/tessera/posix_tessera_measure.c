@@ -1,8 +1,12 @@
 // tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_tessera_measure.c: the calls of tessera's measure on Linux and macOS. A process watched through a descriptor
-// of it where the kernel gives one, and its start time from /proc. The system gives no counters of device memory here,
-// and NVML lists each process instead
+// of it where the kernel gives one, and its start time. Linux gives the time in /proc, and macOS through sysctl. The
+// system gives no counters of device memory here, and NVML lists each process instead
+#if defined(__APPLE__)
+// the record of a process that sysctl gives is the system's own, outside POSIX
+#define _DARWIN_C_SOURCE
+#endif
 #include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "tessera_measure_calls.h"
@@ -17,6 +21,28 @@ struct TesseraProcess
     unsigned long long started;
 };
 
+#if defined(__APPLE__)
+#include <sys/sysctl.h>
+#include <sys/time.h>
+
+// the start time of the process `pid` in microseconds, or 0 where no process has the pid or the one that has it ended
+static unsigned long long tessera_started(unsigned long long pid)
+{
+    struct kinfo_proc found;
+    embed_size size = EMBED_SIZEOF(found);
+    // Explicit cast takes the pid, which fits the int that the system gives each pid in
+    int name[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, (int)pid};
+    // the call succeeds with no bytes where no process has the pid
+    if ((sysctl(name, 4u, &found, &size, EMBED_NULL, 0u) != 0) || (size != EMBED_SIZEOF(found)) ||
+        (found.kp_proc.p_stat == SZOMB))
+    {
+        return 0ULL;
+    }
+    // Explicit casts take a time after 1970, which is not negative
+    return ((unsigned long long)found.kp_proc.p_starttime.tv_sec * 1000000ULL) +
+           (unsigned long long)found.kp_proc.p_starttime.tv_usec;
+}
+#else
 // the start time of the process `pid`, the twenty-second field of its stat file, or 0 where it has none
 static unsigned long long tessera_started(unsigned long long pid)
 {
@@ -53,6 +79,7 @@ static unsigned long long tessera_started(unsigned long long pid)
                ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = EMBED_NULL, .base = 10)
                : 0ULL;
 }
+#endif
 
 TesseraProcess *tessera_process_open(unsigned long long pid)
 {

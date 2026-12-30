@@ -236,10 +236,9 @@ void test_no_service_manager_of_this_system_dispatches_the_daemon(void)
 
 // ---- the processes that the daemon watches ----
 
-// The watch reads a descriptor of the process or its file in /proc, and macOS has neither
 void test_a_process_is_watched_while_it_lives(void)
 {
-#if defined(__linux__)
+#if !defined(_WIN32)
     TesseraProcess *const own = tessera_process_open(platform_process_id());
     TEST_ASSERT_NOT_NULL(own);
     TEST_ASSERT_TRUE(tessera_process_lives(own));

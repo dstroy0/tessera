@@ -1,0 +1,151 @@
+# tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#
+# The daemon and tessera_run built for each system, each target in an archive of its own. A person starts this workflow
+# by hand. The run keeps each archive for 30 days. Where the person gives a tag, the archives also go on the GitHub
+# release of that tag.
+#
+# Each job starts the daemon that it built and runs one job through it. An archive goes up only where that job ran.
+#
+# On Windows the build compiles through nvcc, and the job takes the compiler of CUDA from NVIDIA. The other systems build
+# with their own compiler. No daemon makes a CUDA context, and each finds a GPU through NVML as it starts.
+
+name: binaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "The tag of the GitHub release that takes the archives. With no tag, the run alone keeps them"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: binaries-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            os: ubuntu-latest
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+          - target: macos-arm64
+            os: macos-latest
+          - target: windows-x86_64
+            # the image with Visual Studio 2022. The front end of CUDA 13.3 ends with an access violation on the sources
+            # under the MSVC 14.52 of windows-latest
+            os: windows-2022
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The scripts of the build take bash 4.3 or later, and macOS has 3.2
+      - name: The shell of macOS
+        if: runner.os == 'macOS'
+        run: brew install bash
+
+      - name: The compiler of CUDA on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python utils/tools/cuda_compiler.py 13.3.1 build/cuda
+          echo "CUDA_PATH=$(cygpath -m "$PWD/build/cuda")" >> "$GITHUB_ENV"
+
+      - name: Build
+        shell: bash
+        run: bash includes/compute/tessera/build.sh
+
+      # Linux gets the units of systemd beside the daemon, and macOS the job of launchd
+      - name: Pack
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          packed="dist/tessera-$TARGET"
+          mkdir -p "$packed"
+          cp -R LICENSE LICENSES "$packed/"
+          case "$TARGET" in
+            windows-*) cp build/tessera_host/tessera_daemon.exe build/tessera_host/tessera_run.exe "$packed/" ;;
+            *) cp build/tessera_host/tessera_daemon build/tessera_host/tessera_run "$packed/" ;;
+          esac
+          case "$TARGET" in
+            linux-*) cp includes/compute/tessera/service/tessera.service includes/compute/tessera/service/tessera.socket "$packed/" ;;
+            macos-*) cp includes/compute/tessera/service/orior.tessera.plist "$packed/" ;;
+          esac
+          cd dist
+          case "$TARGET" in
+            windows-*) 7z a "tessera-$TARGET.zip" "tessera-$TARGET" ;;
+            *) tar -czf "tessera-$TARGET.tar.gz" "tessera-$TARGET" ;;
+          esac
+
+      # The client takes a daemon whose user owns the folder of the endpoint
+      - name: The folder of the endpoint
+        if: runner.os != 'Windows'
+        run: |
+          folder=/run/tessera
+          [ "$RUNNER_OS" = macOS ] && folder=/private/var/tessera
+          sudo mkdir -p "$folder"
+          sudo chown "$(id -u)" "$folder"
+          sudo chmod 755 "$folder"
+
+      # The archive unpacked, and its programs run
+      - name: Start
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p build/unpacked
+          case "$TARGET" in
+            windows-*) 7z x "dist/tessera-$TARGET.zip" -obuild/unpacked ;;
+            *) tar -xzf "dist/tessera-$TARGET.tar.gz" -C build/unpacked ;;
+          esac
+          bash utils/test/includes/compute/tessera/tessera_binaries_test.sh "$PWD/build/unpacked/tessera-$TARGET" "$PWD/build/binaries_state"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tessera-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # One job makes the release after every build. Two builds that make one release at the same time can fail
+  release:
+    name: Attach to the GitHub release
+    if: ${{ inputs.release_tag != '' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # The tag reaches the shell through the environment, and its text does not run as a command
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release view "$RELEASE_TAG" || gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes
+          gh release upload "$RELEASE_TAG" dist/* --clobber
