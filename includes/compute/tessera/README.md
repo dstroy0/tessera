@@ -60,7 +60,7 @@ the daemon reach that daemon alone, and the run stops it as it ends.
 A client links `tessera_client_*.c`, `tessera_paths.c`, `tessera_frame.c`, `tessera_self.c`, the platform's
 `*_tessera_link.c` and MMgr's line (`verba_scribo/verba_linea.h`). The daemon also links `tessera_ledger.c`,
 `tessera_measure.c`, the platform's `*_tessera_measure.c` and `*_tessera_serve.c`, and obsignatio
-(`obsignatio_job.cu`, `obsignatio_seal.cu`, and `obsignatio_hash.cu` of base), and `pdh` on Windows. On Linux both link `-ldl -lpthread`. It uses obsignatio's host seal (`obsignatio_seal`, `obsignatio_seal_verify`), and it never makes a CUDA
+(`obsignatio_job.cu`, `obsignatio_seal.cu`, and `obsignatio_hash.cu` of base), and `pdh` on Windows. On Linux both are static and link no library. It uses obsignatio's host seal (`obsignatio_seal`, `obsignatio_seal_verify`), and it never makes a CUDA
 context of its own.
 
 Tessera builds on a part with no CUDA toolchain too, the Raspberry Pi first: a run there is a tessera job as it is
@@ -470,8 +470,10 @@ one it bound.
 
 ## Service files
 
-The system has one daemon. It gates the host's processors and every GPU that NVML lists, in one ledger of every job of
-every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
+The daemon of Linux and of macOS loads no library, and so no NVML. It gates the host's processors and no GPU.
+
+The system has one daemon. It gates the host's processors, and on Windows every GPU that NVML lists. It has one
+ledger of every job of every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
 
 **`file tessera <job>` runs a job of the service,** and only when the reader names it. No build and no test runs
 one (`includes/compute/tessera_service/tessera_service.c`, with a file of each system: `linux_tessera_service.c`,

@@ -41,6 +41,35 @@ jobs:
         run: |
           "$(command -v python3 || command -v python)" utils/test/names_alone.py
 
+  # The daemon suite of POWER in both byte orders. GitHub has no runner of POWER. A cross compiler builds the suite, and
+  # QEMU runs it on the runner of x86-64. QEMU there does not show the weaker order of memory of the processor
+  power:
+    strategy:
+      fail-fast: false
+      matrix:
+        cross: [powerpc64le-linux-gnu, powerpc64-linux-gnu]
+    runs-on: ubuntu-latest
+    env:
+      CROSS: ${{ matrix.cross }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      # the build names its compilers cc and c++, and takes those that the PATH finds first
+      - name: The cross compiler and QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "gcc-$CROSS" "g++-$CROSS" qemu-user-binfmt
+          mkdir -p build/cross
+          ln -s "$(command -v "$CROSS-gcc")" build/cross/cc
+          ln -s "$(command -v "$CROSS-g++")" build/cross/c++
+          echo "$PWD/build/cross" >> "$GITHUB_PATH"
+      - name: The daemon suite
+        run: |
+          export BUILD_OUT="$PWD/build/power" TMPDIR="$PWD/build/power/tmp"
+          mkdir -p "$TMPDIR"
+          bash utils/test/includes/compute/tessera/run.sh --host
+
   # The Unity suites of tessera, each linked with the library that suite_library.sh builds. The suites of its deps run
   # in the builds of their own repositories
   suites:

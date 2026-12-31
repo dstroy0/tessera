@@ -39,6 +39,14 @@ jobs:
             os: ubuntu-latest
           - target: linux-arm64
             os: ubuntu-24.04-arm
+          # GitHub has no runner of POWER. A cross compiler builds these two, and QEMU runs them on the runner of x86-64.
+          # In ppc64le the low byte comes first, and in ppc64 the high byte
+          - target: linux-ppc64le
+            os: ubuntu-latest
+            cross: powerpc64le-linux-gnu
+          - target: linux-ppc64
+            os: ubuntu-latest
+            cross: powerpc64-linux-gnu
           - target: macos-arm64
             os: macos-latest
           - target: windows-x86_64
@@ -67,6 +75,20 @@ jobs:
         run: |
           python utils/tools/cuda_compiler.py 13.3.1 build/cuda
           echo "CUDA_PATH=$(cygpath -m "$PWD/build/cuda")" >> "$GITHUB_ENV"
+
+      # The build names its compilers cc and c++, and takes those that the PATH finds first. The kernel starts a program of
+      # POWER through QEMU, which the package registers for both byte orders
+      - name: The cross compiler and QEMU
+        if: matrix.cross != ''
+        env:
+          CROSS: ${{ matrix.cross }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "gcc-$CROSS" "g++-$CROSS" qemu-user-binfmt
+          mkdir -p build/cross
+          ln -s "$(command -v "$CROSS-gcc")" build/cross/cc
+          ln -s "$(command -v "$CROSS-g++")" build/cross/c++
+          echo "$PWD/build/cross" >> "$GITHUB_PATH"
 
       - name: Build
         shell: bash

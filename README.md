@@ -15,7 +15,9 @@ Tessera shares the memory of a GPU and the processors of its host between progra
 - **A job past its request runs on.** Its reservation grows with it, and the daemon admits nothing new until the device has room again.
 - **Lost work has a place.** A job that waits too long for an answer gets a folder where it can save its work.
 
-It runs on Windows and Linux, and has the parts for macOS. It gates GPU jobs on NVIDIA devices, and processor jobs on any machine, a Raspberry Pi among them.
+It runs on Windows, Linux and macOS. On Linux it runs on x86-64, on arm64 with the Raspberry Pi among them, and on POWER in both byte orders (ppc64le and ppc64). It gates processor jobs on each of them.
+
+It gates GPU jobs on NVIDIA devices, on Windows alone. The daemon reads each GPU through NVML of NVIDIA. NVML needs a C library, and the programs of Linux link none and load no library. The daemon of Linux and of macOS thus gates no GPU.
 
 ## Run a command as a job
 
