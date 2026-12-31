@@ -348,6 +348,12 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
                 DAEMON_PID=""
                 echo "  the run's daemon exit $STATUS"
                 [ "$STATUS" -eq 0 ] || FAILED=1
+                # the crashes, with daemons of the test's own at the endpoint that the run's daemon left
+                bash "$TEST/tessera_crash_test.sh" "$OUT/tessera_daemon$SUFFIX" "$OUT/tessera_run$SUFFIX" \
+                    "$OUT/tessera_burn$SUFFIX" "$ENDPOINT" "$OUT/crash_test"
+                STATUS=$?
+                echo "  tessera_crash_test exit $STATUS"
+                [ "$STATUS" -eq 0 ] || FAILED=1
                 ;;
         esac
     else

@@ -310,6 +310,32 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
     return 1;
 }
 
+// A job that runs already. Its use counts as 0 until a sweep measures it, and the device owes it the whole reservation
+TESSERA_CORE int tessera_core_restore(TesseraLedger *ledger, const TesseraJob *kept, unsigned long long now)
+{
+    const unsigned long long next_sweep = tessera_core_sum(now, kept->request.sweep_microseconds);
+    if ((kept->request.device >= TESSERA_LEDGER_DEVICES) || (ledger->job_count >= ledger->job_capacity) ||
+        !tessera_core_heap_push(ledger, next_sweep, kept->identity, TESSERA_EVENT_SWEEP))
+    {
+        return 0;
+    }
+    TesseraJob *const job = &ledger->jobs[ledger->job_count];
+    *job = *kept;
+    job->state = TESSERA_JOB_RUNNING;
+    job->used = 0ULL;
+    job->peak = 0ULL;
+    job->measures = 0ULL;
+    job->submitted = now;
+    job->started = now;
+    job->expected_end = TESSERA_FOREVER;
+    job->grace_until = 0ULL;
+    job->next_sweep = next_sweep;
+    ledger->job_count += 1ULL;
+    ledger->next_identity =
+        (ledger->next_identity > kept->identity) ? ledger->next_identity : tessera_core_sum(kept->identity, 1ULL);
+    return 1;
+}
+
 TESSERA_CORE int tessera_core_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
 {
     TesseraJob *const job = tessera_core_find(ledger, identity);

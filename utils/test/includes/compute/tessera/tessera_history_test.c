@@ -79,6 +79,64 @@ static int history_read_fresh(void)
     return tessera_ledger_open(&s_daemon.ledger, &s_daemon.ledger_room) && daemon_history_load();
 }
 
+// the daemon's ledger emptied, with the host as its one device, and no job of an earlier daemon
+static int history_emptied(void)
+{
+    tessera_ledger_close(&s_daemon.ledger);
+    s_daemon.device_count = 1u;
+    s_daemon_restored_count = 0ULL;
+    return tessera_ledger_open(&s_daemon.ledger, &s_daemon.ledger_room);
+}
+
+// a job of the host with the identity `identity` that runs, of the process `pid` that started at `started`
+static int history_job_runs(unsigned long long identity, unsigned long long pid, unsigned long long started)
+{
+    TesseraJob job;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = EMBED_SIZEOF(job), .val = 0);
+    job.identity = identity;
+    job.reservation = 700ULL;
+    job.request.sweep_microseconds = 1000ULL;
+    s_daemon_restored[s_daemon_restored_count] = (TesseraRestored){identity, pid, started};
+    s_daemon_restored_count += 1ULL;
+    return tessera_ledger_restore(&s_daemon.ledger, &job, 0ULL);
+}
+
+// The jobs that run go to the file of the daemon, and the next daemon takes up those whose process still runs
+static void history_test_running(void)
+{
+    const unsigned long long own = platform_process_id();
+    const unsigned long long started = platform_process_start_time(own);
+    history_check(history_emptied() && history_job_runs(5ULL, own, started) &&
+                      history_job_runs(6ULL, own, started + 1ULL) && history_job_runs(9ULL, 0x7ffffffeULL, 1ULL),
+                  "three jobs run: one of this process, one of a pid that a new process took, one that ended");
+    daemon_running_save();
+    int ok = history_emptied();
+    daemon_running_load();
+    const TesseraJob *const kept = tessera_ledger_job(&s_daemon.ledger, 5ULL);
+    history_check(ok && (s_daemon.ledger.job_count == 1ULL) && (s_daemon_restored_count == 1ULL) &&
+                      (kept != EMBED_NULL) && (kept->state == TESSERA_JOB_RUNNING) && (kept->reservation == 700ULL),
+                  "the next daemon takes up the one whose process still runs, with its reservation");
+    tessera_ledger_device(&s_daemon.ledger, 0u, 1000ULL, 0ULL);
+    history_check((tessera_ledger_headroom(&s_daemon.ledger, 0u) == 300LL) && (s_daemon.ledger.next_identity > 5ULL),
+                  "its reservation is not given out again, and no later job gets its identity");
+    char running[ENGINE_PATH_CAPACITY];
+    unsigned long long length = 0ULL;
+    unsigned char *const bytes =
+        daemon_state_file("running", running) ? history_file_read(running, &length) : EMBED_NULL;
+    ok = bytes != EMBED_NULL;
+    if (ok)
+    {
+        bytes[TESSERA_HISTORY_HEAD + 90u] ^= 0x01u;
+        ok = history_file_write(running, bytes, length) && history_emptied();
+        daemon_running_load();
+        platform_cell_released(bytes, platform_place_g_program_owner);
+    }
+    history_check(ok && (s_daemon.ledger.job_count == 0ULL), "a file damaged by one byte names no job, and the daemon goes on");
+    ok = platform_file_removed(running) == 0;
+    daemon_running_load();
+    history_check(s_daemon.ledger.job_count == 0ULL, "a daemon with no such file starts with no job");
+}
+
 int program_main(int count, char **arguments)
 {
     if (count != 2)
@@ -164,6 +222,7 @@ int program_main(int count, char **arguments)
                       "a history of the form before owners, its seal whole, does not read");
         platform_cell_released(sealed, platform_place_g_program_owner);
     }
+    history_test_running();
     tessera_ledger_close(&s_daemon.ledger);
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "  tessera history test: ");

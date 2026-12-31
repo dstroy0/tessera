@@ -210,6 +210,10 @@ extern "C"
     int tessera_ledger_submit(TesseraLedger *ledger, const TesseraJobRequest *request, unsigned long long now,
                               unsigned long long *identity, TesseraEvent *event);
 
+    // The job `kept` that an earlier daemon admitted and that still runs, into the ledger as a running job with its
+    // identity and its reservation. No later job gets its identity. 1, or 0 where the ledger has no place left
+    int tessera_ledger_restore(TesseraLedger *ledger, const TesseraJob *kept, unsigned long long now);
+
     int tessera_ledger_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now);
 
     int tessera_ledger_measure(const TesseraLedger *ledger, unsigned long long identity, unsigned long long used,

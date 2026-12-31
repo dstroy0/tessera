@@ -28,6 +28,13 @@
 // records of another size would else read as records of this one
 #define TESSERA_HISTORY_HEAD 16u
 #define TESSERA_HISTORY_FORM 2ULL
+// The file of the jobs that run: its name and the number of its form, then a record of each job. A record holds the
+// device, the owner and the signum, then seven numbers. The first five are the identity, the reservation, the parent, the
+// bytes lent and the sweep. The last two are the pid of the client and the time that it started
+#define TESSERA_RUNNING_RECORD (TESSERA_DEVICE_BYTES + (2u * ENGINE_SIGNUM_BYTES) + 56u)
+#define TESSERA_RUNNING_FORM 1ULL
+#define TESSERA_RUNNING_BYTES                                                                                          \
+    (TESSERA_HISTORY_HEAD + (TESSERA_LEDGER_JOBS * TESSERA_RUNNING_RECORD) + OBSIGNATIO_SIGNUM_BYTES)
 #define TESSERA_TICKET_CAPACITY 4096u
 #if defined(_WIN32)
 #define TESSERA_DAEMON_SEPARATOR '\\'
@@ -77,6 +84,8 @@ typedef struct TesseraPeer
     // the peer's pipe instance or socket, and the wake of its thread
     TesseraPeerLink link;
     unsigned long long pid;
+    // the time that the process of the peer started, as the platform gives it, or 0 where it gives none
+    unsigned long long process_started;
     // the user of the peer's process, as the system names it (daemon_peer_owned)
     EngineSignum owner;
     TesseraProcess *process;
@@ -131,6 +140,16 @@ static int daemon_state_file(const char *name, char *path);
 static int daemon_history_load(void);
 
 static int daemon_history_save(void);
+
+// The jobs that an earlier daemon admitted and whose processes still run, into the ledger. A daemon calls it once, before
+// it hears a peer
+static void daemon_running_load(void);
+
+// The jobs that run written to the file of the daemon, which the next daemon reads where this one dies
+static void daemon_running_save(void);
+
+// The sweep of a job that an earlier daemon admitted: its use measured, or its end where its process ended
+static void daemon_restored_swept(unsigned long long identity, unsigned long long now);
 
 static unsigned long long daemon_now(void);
 
@@ -415,6 +434,7 @@ static int daemon_run(int count, char **arguments)
         return daemon_error();
     }
     daemon_devices_read();
+    daemon_running_load();
     s_daemon.living = 1;
     // the daemon's thread lasts as long as the process, and no call joins it
     static PlatformWorker s_daemon_thread;
@@ -461,6 +481,14 @@ static int daemon_run(int count, char **arguments)
 
 _Alignas(8) static const char s_daemon_history[] = "history";
 _Alignas(8) static const char s_daemon_history_fresh[] = "history.fresh";
+_Alignas(8) static const char s_daemon_running[] = "running";
+_Alignas(8) static const char s_daemon_running_fresh[] = "running.fresh";
+// the name at the head of the file of the jobs that run, 8 bytes with no terminator read
+_Alignas(8) static const char s_daemon_running_name[] = "tessjobs";
+_Alignas(8) static const
+    char s_daemon_running_bad[] = "  tessera daemon: the jobs of the last daemon did not read, and none of them counts: ";
+_Alignas(8) static const
+    char s_daemon_running_unsaved[] = "  tessera daemon: the jobs that run could not be saved in ";
 _Alignas(8) static const char s_daemon_ticket[] = "ticket";
 _Alignas(8) static const char s_daemon_identity[] = "identity ";
 _Alignas(8) static const char s_daemon_pid[] = "\npid ";
@@ -517,6 +545,182 @@ static void daemon_put_long(unsigned char *bytes, unsigned long long value)
 static unsigned long long daemon_get_long(const unsigned char *bytes)
 {
     return EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes, .width = MMGR_ENDIAN_64);
+}
+
+// the note `text`, then the path `path`
+static void daemon_path_noted(const char *text, const char *path)
+{
+    EngineNote engine_note;
+    engine_note_begun(&engine_note);
+    mmgr_line_put(&engine_note.line, text);
+    mmgr_line_put(&engine_note.line, path);
+    mmgr_line_ch(&engine_note.line, '\n');
+    engine_note_written(&engine_note);
+}
+
+// The first `sealed` bytes of `bytes` sealed, their seal put after them, and the whole written at `fresh` and moved to
+// `path`. A daemon that dies on the way leaves the file at `path` as it was. 1, or 0 where a step fails
+static int daemon_sealed_written(unsigned char *bytes, unsigned long long sealed, const char *fresh, const char *path)
+{
+    const unsigned long long total = sealed + OBSIGNATIO_SIGNUM_BYTES;
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioSealRequest seal = {bytes, sealed, bytes + sealed, &error};
+    int ok = obsignatio_seal(&seal) == 0L;
+    PlatformFile *const file = ok ? platform_file_open(fresh, "wb") : EMBED_NULL;
+    ok = ok && (file != EMBED_NULL) &&
+         (platform_file_write_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
+    ok = (file != EMBED_NULL) && (platform_file_close(file) == 0) && ok;
+    return ok && (platform_file_relocated(fresh, path) == PLATFORM_MOVE_DONE);
+}
+
+// A job that an earlier daemon admitted: its identity in the ledger, and its process. It has no peer
+typedef struct
+{
+    unsigned long long identity;
+    unsigned long long pid;
+    unsigned long long process_started;
+} TesseraRestored;
+
+static TesseraRestored s_daemon_restored[TESSERA_LEDGER_JOBS];
+static unsigned long long s_daemon_restored_count;
+// the bytes of the file of the jobs that run, for its write and its read on the one thread that makes them
+static unsigned char s_daemon_running_bytes[TESSERA_RUNNING_BYTES];
+
+static TesseraPeer *daemon_peer_of(unsigned long long identity);
+
+static TesseraDaemonDevice *daemon_device_of(const unsigned char device[TESSERA_DEVICE_BYTES]);
+
+static unsigned int daemon_device_index(const TesseraDaemonDevice *device);
+
+// the entry of `identity` among the jobs of the earlier daemon, or EMBED_NULL
+static TesseraRestored *daemon_restored_of(unsigned long long identity)
+{
+    for (unsigned long long at = 0ULL; at < s_daemon_restored_count; at += 1ULL)
+    {
+        if (s_daemon_restored[at].identity == identity)
+        {
+            return &s_daemon_restored[at];
+        }
+    }
+    return EMBED_NULL;
+}
+
+static void daemon_running_save(void)
+{
+    char path[ENGINE_PATH_CAPACITY];
+    char fresh[ENGINE_PATH_CAPACITY];
+    if (!daemon_state_file(s_daemon_running, path) || !daemon_state_file(s_daemon_running_fresh, fresh))
+    {
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_daemon_running_bytes, .src = s_daemon_running_name, .bytes = 8u);
+    daemon_put_long(s_daemon_running_bytes + 8u, TESSERA_RUNNING_FORM);
+    unsigned long long sealed = TESSERA_HISTORY_HEAD;
+    for (unsigned long long at = 0ULL; at < s_daemon.ledger.job_count; at += 1ULL)
+    {
+        const TesseraJob *const job = &s_daemon.ledger.jobs[at];
+        const TesseraPeer *const peer = daemon_peer_of(job->identity);
+        const TesseraRestored *const restored = daemon_restored_of(job->identity);
+        if ((job->state != TESSERA_JOB_RUNNING) || ((peer == EMBED_NULL) && (restored == EMBED_NULL)))
+        {
+            continue;
+        }
+        const unsigned long long numbers[7] = {job->identity,
+                                               job->reservation,
+                                               job->request.parent,
+                                               job->lent,
+                                               job->request.sweep_microseconds,
+                                               (peer != EMBED_NULL) ? peer->pid : restored->pid,
+                                               (peer != EMBED_NULL) ? peer->process_started
+                                                                    : restored->process_started};
+        unsigned char *record = s_daemon_running_bytes + sealed;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = s_daemon.devices[job->request.device].device,
+                   .bytes = TESSERA_DEVICE_BYTES);
+        record += TESSERA_DEVICE_BYTES;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = job->request.owner.bytes, .bytes = ENGINE_SIGNUM_BYTES);
+        record += ENGINE_SIGNUM_BYTES;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = job->request.signum.bytes,
+                   .bytes = ENGINE_SIGNUM_BYTES);
+        record += ENGINE_SIGNUM_BYTES;
+        for (unsigned int number = 0u; number < 7u; number += 1u)
+        {
+            daemon_put_long(record + (8u * number), numbers[number]);
+        }
+        sealed += TESSERA_RUNNING_RECORD;
+    }
+    if (!daemon_sealed_written(s_daemon_running_bytes, sealed, fresh, path))
+    {
+        daemon_path_noted(s_daemon_running_unsaved, path);
+    }
+}
+
+// the job of the record at `record` into the ledger, where this daemon has its device and its process still runs
+static void daemon_running_restored(const unsigned char *record, unsigned long long now)
+{
+    TesseraJob kept;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kept, .bytes = EMBED_SIZEOF(kept), .val = 0);
+    const TesseraDaemonDevice *const device = daemon_device_of(record);
+    record += TESSERA_DEVICE_BYTES;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept.request.owner.bytes, .src = record, .bytes = ENGINE_SIGNUM_BYTES);
+    record += ENGINE_SIGNUM_BYTES;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept.request.signum.bytes, .src = record, .bytes = ENGINE_SIGNUM_BYTES);
+    record += ENGINE_SIGNUM_BYTES;
+    kept.identity = daemon_get_long(record);
+    kept.reservation = daemon_get_long(record + 8u);
+    kept.request.declared = kept.reservation;
+    kept.request.parent = daemon_get_long(record + 16u);
+    kept.lent = daemon_get_long(record + 24u);
+    kept.request.sweep_microseconds = daemon_get_long(record + 32u);
+    const unsigned long long pid = daemon_get_long(record + 40u);
+    const unsigned long long started = daemon_get_long(record + 48u);
+    // a later process with the same pid has a start time of its own
+    if ((device == EMBED_NULL) || (started == 0ULL) || (platform_process_start_time(pid) != started) ||
+        (s_daemon_restored_count >= TESSERA_LEDGER_JOBS))
+    {
+        return;
+    }
+    kept.request.device = daemon_device_index(device);
+    if (tessera_ledger_restore(&s_daemon.ledger, &kept, now))
+    {
+        s_daemon_restored[s_daemon_restored_count] = (TesseraRestored){kept.identity, pid, started};
+        s_daemon_restored_count += 1ULL;
+    }
+}
+
+static void daemon_running_load(void)
+{
+    char path[ENGINE_PATH_CAPACITY];
+    PlatformFile *const file = daemon_state_file(s_daemon_running, path) ? platform_file_open(path, "rb") : EMBED_NULL;
+    if (file == EMBED_NULL)
+    {
+        return;
+    }
+    const unsigned long long total =
+        platform_file_read_items(s_daemon_running_bytes, 1u, EMBED_SIZEOF(s_daemon_running_bytes), file);
+    const int whole = platform_file_ended(file) || (total == EMBED_SIZEOF(s_daemon_running_bytes));
+    platform_file_close(file);
+    int ok = whole && (total >= (TESSERA_HISTORY_HEAD + OBSIGNATIO_SIGNUM_BYTES)) &&
+             (((total - TESSERA_HISTORY_HEAD - OBSIGNATIO_SIGNUM_BYTES) % TESSERA_RUNNING_RECORD) == 0ULL);
+    const unsigned long long sealed = ok ? (total - OBSIGNATIO_SIGNUM_BYTES) : 0ULL;
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    const ObsignatioSealRequest seal = {s_daemon_running_bytes, sealed, s_daemon_running_bytes + sealed, &error};
+    ok = ok && (obsignatio_seal_verify(&seal) == 1L) &&
+         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_daemon_running_bytes, .other = s_daemon_running_name,
+                     .bytes = 8u) == 0) &&
+         (daemon_get_long(s_daemon_running_bytes + 8u) == TESSERA_RUNNING_FORM);
+    if (!ok)
+    {
+        // the daemon starts all the same: a file that names no job for sure must not stop each job of the system
+        daemon_path_noted(s_daemon_running_bad, path);
+        return;
+    }
+    const unsigned long long now = daemon_now();
+    for (unsigned long long at = TESSERA_HISTORY_HEAD; at < sealed; at += TESSERA_RUNNING_RECORD)
+    {
+        daemon_running_restored(s_daemon_running_bytes + at, now);
+    }
 }
 
 static int daemon_history_load(void)
@@ -595,14 +799,7 @@ static int daemon_history_save(void)
                                                                       PLATFORM_TIER_TEMPORARY);
     if (bytes == EMBED_NULL)
     {
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, s_daemon_history_unsaved);
-            mmgr_line_put(&engine_note.line, path);
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
+        daemon_path_noted(s_daemon_history_unsaved, path);
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = s_daemon_history_name, .bytes = 8u);
@@ -617,24 +814,11 @@ static int daemon_history_save(void)
         daemon_put_long(record + (2u * ENGINE_SIGNUM_BYTES), entry->peak);
         daemon_put_long(record + (2u * ENGINE_SIGNUM_BYTES) + 8u, entry->duration);
     }
-    EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-    const ObsignatioSealRequest seal = {bytes, sealed, bytes + sealed, &error};
-    int ok = obsignatio_seal(&seal) == 0L;
-    PlatformFile *const file = ok ? platform_file_open(fresh, "wb") : EMBED_NULL;
-    ok = ok && (file != EMBED_NULL) &&
-         (platform_file_write_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
-    ok = (file != EMBED_NULL) && (platform_file_close(file) == 0) && ok;
+    const int ok = daemon_sealed_written(bytes, sealed, fresh, path);
     platform_cell_released(bytes, platform_place_g_program_owner);
-    ok = ok && (platform_file_relocated(fresh, path) == PLATFORM_MOVE_DONE);
     if (!ok)
     {
-        EngineNote engine_note;
-        engine_note_begun(&engine_note);
-        mmgr_line_put(&engine_note.line, s_daemon_history_unsaved);
-        mmgr_line_put(&engine_note.line, path);
-        mmgr_line_ch(&engine_note.line, '\n');
-        engine_note_written(&engine_note);
+        daemon_path_noted(s_daemon_history_unsaved, path);
     }
     return ok;
 }
@@ -1213,6 +1397,7 @@ static void daemon_peer(void *argument)
 static int daemon_peer_start(TesseraPeer *peer, unsigned long long pid)
 {
     peer->pid = pid;
+    peer->process_started = platform_process_start_time(pid);
     peer->process = tessera_process_open(pid);
     if (peer->process == EMBED_NULL)
     {
@@ -1380,6 +1565,11 @@ static void daemon_admit(unsigned long long now)
         return;
     }
     const unsigned long long made = tessera_ledger_admit(&s_daemon.ledger, now, events, start_limit);
+    // the file holds a job before the job hears of its admission
+    if (made != 0ULL)
+    {
+        daemon_running_save();
+    }
     for (unsigned long long at = 0ULL; at < made; at += 1ULL)
     {
         TesseraPeer *const peer = daemon_peer_of(events[at].identity);
@@ -1411,6 +1601,34 @@ static void daemon_job_dropped(TesseraPeer *peer, unsigned long long now, const 
     daemon_ticket_write(peer->identity, peer, job->peak, job->used, reason);
     tessera_ledger_release(&s_daemon.ledger, peer->identity, now, 0);
     peer->identity = 0ULL;
+    daemon_running_save();
+    daemon_admit(now);
+}
+
+static void daemon_restored_swept(unsigned long long identity, unsigned long long now)
+{
+    TesseraRestored *const restored = daemon_restored_of(identity);
+    const TesseraJob *const job = tessera_ledger_job(&s_daemon.ledger, identity);
+    if ((restored == EMBED_NULL) || (job == EMBED_NULL))
+    {
+        return;
+    }
+    if (platform_process_start_time(restored->pid) == restored->process_started)
+    {
+        unsigned long long used = 0ULL;
+        TesseraEvent grew;
+        if (tessera_measure_process(s_daemon.devices[job->request.device].measure, restored->pid, &used))
+        {
+            (void)tessera_ledger_measure(&s_daemon.ledger, identity, used, &grew);
+        }
+        daemon_admit(now);
+        return;
+    }
+    (void)tessera_ledger_release(&s_daemon.ledger, identity, now, 0);
+    // the last entry takes the place of the one that goes
+    s_daemon_restored_count -= 1ULL;
+    *restored = s_daemon_restored[s_daemon_restored_count];
+    daemon_running_save();
     daemon_admit(now);
 }
 
@@ -1486,11 +1704,14 @@ static void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
         const TesseraJob *const job = tessera_ledger_job(&s_daemon.ledger, peer->identity);
         const unsigned long long reservation = (job != EMBED_NULL) ? job->reservation : 0ULL;
         const unsigned long long peak = (job != EMBED_NULL) ? job->peak : 0ULL;
-        if ((job != EMBED_NULL) && tessera_ledger_release(&s_daemon.ledger, peer->identity, now, 1))
+        // a job that crashed ran a part of itself, and its peak stays out of the history
+        const int finished = frame->bytes != TESSERA_RELEASE_CRASHED;
+        if ((job != EMBED_NULL) && tessera_ledger_release(&s_daemon.ledger, peer->identity, now, finished))
         {
             (void)daemon_history_save();
             daemon_post(peer, TESSERA_NOTICE_RELEASED, peer->identity, reservation, peak);
             peer->identity = 0ULL;
+            daemon_running_save();
             daemon_admit(now);
             return;
         }
@@ -1542,6 +1763,10 @@ static void daemon_fired(const TesseraEvent *event, unsigned long long now)
     TesseraPeer *const peer = daemon_peer_of(event->identity);
     if (peer == EMBED_NULL)
     {
+        if (event->type == TESSERA_EVENT_SWEEP)
+        {
+            daemon_restored_swept(event->identity, now);
+        }
         return;
     }
     if (event->type == TESSERA_EVENT_LOST)

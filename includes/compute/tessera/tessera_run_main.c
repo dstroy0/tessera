@@ -16,6 +16,18 @@ _Alignas(8) static const
 _Alignas(8) static const
     char s_run_unsubmitted[] = "  tessera_run: the job could not be submitted (its signum, or the daemon's place)\n";
 
+// 1 where `code` is the end of a command that crashed. On POSIX a signal gives 128 and its number, up to 64, in run_finish
+// and in each shell. On Windows a fault gives a status with 1 in each of its top two bits
+static int run_crashed(int code)
+{
+#if defined(_WIN32)
+    // Explicit cast reads the code as the 32 bits of the status
+    return ((unsigned int)code >> 30u) == 3u;
+#else
+    return (code > 128) && (code <= (128 + 64));
+#endif
+}
+
 int program_main(int count, char **arguments)
 {
     RunRequest request;
@@ -169,7 +181,9 @@ int program_main(int count, char **arguments)
     platform_cell_released(watched, platform_place_g_program_owner);
     run_channel_close(&channel);
     const unsigned long long ran = run_now() - started;
-    if (tessera_job_release(client, &ticket, &error) == 0L)
+    const long released = run_crashed(code) ? tessera_job_release_crashed(client, &ticket, &error)
+                                            : tessera_job_release(client, &ticket, &error);
+    if (released == 0L)
     {
         EngineNote engine_note;
         engine_note_begun(&engine_note);

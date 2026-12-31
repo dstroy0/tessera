@@ -80,6 +80,40 @@ static void host_test_override(void)
     host_check(tessera_job_release(client, &s_host_ticket, &s_host_error) == 0L, "it releases");
 }
 
+// a job of the signum `seed` that reports `used` and then releases as whole, or as crashed: 1 where each step went
+static int host_ran(unsigned char seed, unsigned long long used, int crashed)
+{
+    TesseraClient *const client = host_submitted(seed, 100ULL, 60000000ULL);
+    if (client == EMBED_NULL)
+    {
+        return 0;
+    }
+    const int reported = tessera_job_report(client, &s_host_ticket, used, &s_host_error) == 0L;
+    const long released = crashed ? tessera_job_release_crashed(client, &s_host_ticket, &s_host_error)
+                                  : tessera_job_release(client, &s_host_ticket, &s_host_error);
+    return reported && (released == 0L);
+}
+
+static void host_test_crashed(void)
+{
+    host_check(host_ran(0x35u, 300ULL, 0) && host_ran(0x35u, 5ULL, 1), "a whole job releases, and then one that crashed");
+    TesseraClient *const client = host_submitted(0x35u, 200ULL, 60000000ULL);
+    host_check((client != EMBED_NULL) && (s_host_ticket.over_budget == 0u) && (s_host_ticket.granted == 300ULL),
+               "the peak of the whole job stays, and that of the crashed one is not recorded");
+    if (client != EMBED_NULL)
+    {
+        (void)tessera_job_release_crashed(client, &s_host_ticket, &s_host_error);
+    }
+    host_check(host_ran(0x36u, 5ULL, 1), "a job that no whole run went before crashes");
+    TesseraClient *const next = host_submitted(0x36u, 200ULL, 60000000ULL);
+    host_check((next != EMBED_NULL) && (s_host_ticket.over_budget == 0u) && (s_host_ticket.last_peak == 0ULL),
+               "the next one has no recorded peak");
+    if (next != EMBED_NULL)
+    {
+        (void)tessera_job_release_crashed(next, &s_host_ticket, &s_host_error);
+    }
+}
+
 static void host_test_lost(void)
 {
     TesseraClient *client = host_submitted(0x32u, 100ULL, 0ULL);
@@ -125,6 +159,7 @@ int program_main(int count, char **arguments)
     s_host_began = platform_epoch_seconds();
     host_test_growth();
     host_test_override();
+    host_test_crashed();
     host_test_lost();
     host_test_refused();
     VerbaLinea *const output_line = platform_line_out();

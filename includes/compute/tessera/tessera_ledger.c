@@ -64,6 +64,11 @@ int tessera_ledger_submit(TesseraLedger *ledger, const TesseraJobRequest *reques
     return tessera_core_submit(ledger, request, now, identity, event);
 }
 
+int tessera_ledger_restore(TesseraLedger *ledger, const TesseraJob *kept, unsigned long long now)
+{
+    return tessera_core_restore(ledger, kept, now);
+}
+
 int tessera_ledger_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
 {
     return tessera_core_override(ledger, identity, now);

@@ -178,6 +178,13 @@ _Static_assert((EMBED_OFFSETOF(TesseraTicket, lost_path) % 8u) == 0u,
 
     TESSERA_EXPORT long tessera_job_release(TesseraClient *client, TesseraTicket *ticket, EngineError *error);
 
+// what a release holds in `bytes` where the job crashed. A whole job holds 0 there, and so does each older client
+#define TESSERA_RELEASE_CRASHED 1ULL
+
+    // The release of a job that crashed before its end. The daemon does not record its peak, since a part of a run says
+    // nothing of the whole one. The peak of the last whole run stays
+    TESSERA_EXPORT long tessera_job_release_crashed(TesseraClient *client, TesseraTicket *ticket, EngineError *error);
+
 #ifdef __cplusplus
 }
 #endif

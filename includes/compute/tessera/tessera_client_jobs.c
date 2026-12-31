@@ -309,11 +309,14 @@ long tessera_job_report(const TesseraClient *client, TesseraTicket *ticket, unsi
     return 0L;
 }
 
-long tessera_job_release(TesseraClient *client, TesseraTicket *ticket, EngineError *error)
+// the release of `client`, with `ending` in its frame: 0 for a whole job, or TESSERA_RELEASE_CRASHED
+static long tessera_released(TesseraClient *client, TesseraTicket *ticket, unsigned long long ending,
+                             EngineError *error)
 {
     tessera_self_end(client);
     TesseraFrame frame;
     tessera_frame_start(client, &frame, TESSERA_REQUEST_RELEASE);
+    frame.bytes = ending;
     int ok = TESSERA_CHECK(tessera_send(client, &frame), client, error, ENGINE_ERROR_RESOURCE);
     while (ok)
     {
@@ -333,4 +336,14 @@ long tessera_job_release(TesseraClient *client, TesseraTicket *ticket, EngineErr
     }
     tessera_client_end(client);
     return ok ? 0L : TESSERA_ERROR;
+}
+
+long tessera_job_release(TesseraClient *client, TesseraTicket *ticket, EngineError *error)
+{
+    return tessera_released(client, ticket, 0ULL, error);
+}
+
+long tessera_job_release_crashed(TesseraClient *client, TesseraTicket *ticket, EngineError *error)
+{
+    return tessera_released(client, ticket, TESSERA_RELEASE_CRASHED, error);
 }
