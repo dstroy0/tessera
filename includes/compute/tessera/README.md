@@ -484,6 +484,9 @@ thread of a program alone, and the helper has one thread. On a machine with no d
 and the daemon gates the processors alone. A helper that dies starts anew at the next ask. It ends as its daemon ends. The
 daemon of macOS gates no GPU.
 
+The helper reads the memory of a real device under WSL. No test covers the bytes of each process on a native driver of
+Linux: a stand-in of NVML with known numbers covers that part alone.
+
 The system has one daemon. It gates the host's processors, and on Windows and Linux every GPU that NVML lists. It has one
 ledger of every job of every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
 
