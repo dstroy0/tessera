@@ -26,13 +26,6 @@ static unsigned long long tessera_serve_word(int descriptor)
     return (unsigned long long)descriptor;
 }
 
-// `descriptor` kept from each program that the daemon starts. A child with a socket of a client would keep it open
-// past the daemon's own close
-static void tessera_serve_own(int descriptor)
-{
-    (void)kernel_fcntl(descriptor, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
-}
-
 void tessera_serve_handed(TesseraServe *serve)
 {
     int listening = -1;
@@ -40,7 +33,9 @@ void tessera_serve_handed(TesseraServe *serve)
     serve->listening = serve->handed ? tessera_serve_word(listening) : 0ULL;
     if (serve->handed)
     {
-        tessera_serve_own(listening);
+        // The service manager made this socket, and no call of the platform marked it. A program that the daemon starts
+        // does not get it. The platform marks each other socket of the daemon as it makes it
+        (void)kernel_fcntl(listening, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
     }
 }
 
@@ -86,7 +81,6 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
     {
         return TESSERA_SERVE_UNBOUND;
     }
-    tessera_serve_own(listening);
     serve->endpoint_device = (unsigned long long)facts.st_dev;
     serve->endpoint_inode = (unsigned long long)facts.st_ino;
     serve->listening = tessera_serve_word(listening);
@@ -102,12 +96,6 @@ TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link,
     {
         return TESSERA_ACCEPT_DROPPED;
     }
-    tessera_serve_own(accepted);
-#if defined(KERNEL_SO_NOSIGPIPE)
-    // The send of macOS has no flag for it. The socket takes the option, and a write to a client that went gives an error
-    const int unsignaled = 1;
-    (void)kernel_setsockopt(accepted, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &unsignaled, EMBED_SIZEOF(unsignaled));
-#endif
     // the peer's process, as the kernel reports it for the socket, and the wake of the peer's thread
     unsigned int named_pid = 0u;
     int wake[2] = {-1, -1};

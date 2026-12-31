@@ -31,25 +31,13 @@ TesseraConnect tessera_link_joined(const char *endpoint, unsigned long long *lin
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address.sun_path, .src = endpoint,
                .bytes =
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
-    // the connection closes on exec: a program this process starts never leaves its job open
-#if defined(__APPLE__)
+    // The platform closes the connection at an exec: a program this process starts never leaves its job open. A write to
+    // a daemon that went gives an error and no signal
     const int descriptor = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
-#else
-    const int descriptor = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM | KERNEL_SOCK_CLOEXEC, 0);
-#endif
     if (descriptor < 0)
     {
         return TESSERA_CONNECT_FAILED;
     }
-#if defined(__APPLE__)
-    // The socket call of macOS takes no such flag. A second call sets it
-    (void)kernel_fcntl(descriptor, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
-#endif
-#if defined(KERNEL_SO_NOSIGPIPE)
-    // The send of macOS has no flag for it. The socket takes the option, and a write to a daemon that went gives an error
-    const int unsignaled = 1;
-    (void)kernel_setsockopt(descriptor, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &unsignaled, EMBED_SIZEOF(unsignaled));
-#endif
     if (kernel_connect(descriptor, (const void *)&address, EMBED_SIZEOF(address)) == 0)
     {
         // Explicit cast keeps the descriptor, which is not negative here, as the word that the caller holds
