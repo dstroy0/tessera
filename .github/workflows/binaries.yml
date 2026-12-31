@@ -94,6 +94,11 @@ jobs:
         shell: bash
         run: bash includes/compute/tessera/build.sh
 
+      - name: The daemon suite on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash utils/test/includes/compute/tessera/run.sh --host
+
       # Linux gets the units of systemd beside the daemon, and macOS the job of launchd
       - name: Pack
         shell: bash

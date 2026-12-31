@@ -45,6 +45,20 @@ tessera_words()
     esac
 }
 
+# tessera_runtime_free PROGRAM: 0 where the program has no C runtime. The map of the linker names the library of each
+# object in the program. The table of imports names no runtime that the link put inside the program, and thus the map is
+# the check. A program of another system, and one whose caller keeps the C runtime, passes with no check
+tessera_runtime_free()
+{
+    [[ "${#PLATFORM_WINDOWS_PROGRAM[@]}" -gt 0 ]] || return 0
+    [ -s "$1.map" ] || { echo "  build failed: the linker wrote no map of $1"; return 1; }
+    if grep -iE 'libcmt|libcpmt|libucrt|libvcruntime|msvcrt|msvcprt|vcruntime|ucrtbase|oldnames|api-ms-win-crt' "$1.map" | head -20 | grep .; then
+        echo "  build failed: $1 has the objects above of a C runtime"
+        return 1
+    fi
+    echo "  $(basename "$1") has no C runtime"
+}
+
 tessera_build()
 {
     local linea_objects=("$@")
@@ -58,6 +72,7 @@ tessera_build()
         MINGW*|MSYS*|CYGWIN*)
             long_paths=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TESSERA_LONG_PATHS")")
             daemon="$OUT/tessera_daemon.exe"
+            long_paths+=(-Xlinker "-MAP:$(cygpath -m "$daemon.map")")
             daemon_libraries=(-lpdh)
             ;;
         *)
@@ -98,6 +113,7 @@ tessera_build()
     EXACT_TYPES_PROGRAM_FLAGS=()
     exact_types_split_link "$daemon" "${long_paths[@]}" "${daemon_objects[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${daemon_libraries[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$daemon" ] || { echo "  build failed: the tessera daemon did not link"; return 1; }
+    tessera_runtime_free "$daemon"
 }
 
 # tessera_run_build builds tessera_run, the host job's wrapper, beside the daemon tessera_build made, from the same
@@ -111,6 +127,7 @@ tessera_run_build()
         MINGW*|MSYS*|CYGWIN*)
             long_paths=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TESSERA_LONG_PATHS")")
             run="$OUT/tessera_run.exe"
+            long_paths+=(-Xlinker "-MAP:$(cygpath -m "$run.map")")
             ;;
         *)
             run="$OUT/tessera_run"
@@ -124,4 +141,5 @@ tessera_run_build()
     EXACT_TYPES_PROGRAM_FLAGS=()
     exact_types_split_link "$run" "${long_paths[@]}" "${SHARED_OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$run" ] || { echo "  build failed: tessera_run did not link"; return 1; }
+    tessera_runtime_free "$run"
 }

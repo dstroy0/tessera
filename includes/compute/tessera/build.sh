@@ -18,6 +18,8 @@ if [ "$(basename "$(dirname "$TOP")")" = deps ]; then
 fi
 BASE_INCLUDES="$TOP/deps/base/includes"
 EXPORT_INCLUDES="$TOP/deps/export/includes"
+# the programs of Windows link no C runtime (platform.sh)
+export PLATFORM_WINDOWS_BARE=1
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
 build_stamp tessera_host
