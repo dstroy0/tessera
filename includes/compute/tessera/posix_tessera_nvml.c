@@ -283,14 +283,14 @@ void *tessera_nvml_symbol(void *library, const char *name)
     {
         const char *name;
         void *call;
-    } calls[] = {{"nvmlInit_v2", (void *)nvml_init},
-                 {"nvmlShutdown", (void *)nvml_shutdown},
-                 {"nvmlDeviceGetCount_v2", (void *)nvml_count},
-                 {"nvmlDeviceGetHandleByIndex_v2", (void *)nvml_handle_index},
-                 {"nvmlDeviceGetUUID", (void *)nvml_uuid},
-                 {"nvmlDeviceGetHandleByUUID", (void *)nvml_handle},
-                 {"nvmlDeviceGetMemoryInfo", (void *)nvml_memory},
-                 {"nvmlDeviceGetComputeRunningProcesses_v3", (void *)nvml_processes}};
+    } calls[] = {{"nvmlInit_v2", (void *)&nvml_init},
+                 {"nvmlShutdown", (void *)&nvml_shutdown},
+                 {"nvmlDeviceGetCount_v2", (void *)&nvml_count},
+                 {"nvmlDeviceGetHandleByIndex_v2", (void *)&nvml_handle_index},
+                 {"nvmlDeviceGetUUID", (void *)&nvml_uuid},
+                 {"nvmlDeviceGetHandleByUUID", (void *)&nvml_handle},
+                 {"nvmlDeviceGetMemoryInfo", (void *)&nvml_memory},
+                 {"nvmlDeviceGetComputeRunningProcesses_v3", (void *)&nvml_processes}};
     for (unsigned int at = 0u; (library != EMBED_NULL) && (at < (EMBED_SIZEOF(calls) / EMBED_SIZEOF(calls[0]))); at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = calls[at].name, .other = name,
