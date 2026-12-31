@@ -28,15 +28,10 @@ static unsigned long long tessera_serve_word(int descriptor)
 
 void tessera_serve_handed(TesseraServe *serve)
 {
+    // a program that the daemon starts gets neither this socket nor another of the daemon: the platform marks each one
     int listening = -1;
     serve->handed = platform_socket_handed(&listening);
     serve->listening = serve->handed ? tessera_serve_word(listening) : 0ULL;
-    if (serve->handed)
-    {
-        // The service manager made this socket, and no call of the platform marked it. A program that the daemon starts
-        // does not get it. The platform marks each other socket of the daemon as it makes it
-        (void)kernel_fcntl(listening, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
-    }
 }
 
 TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint, const char *lock_path)
