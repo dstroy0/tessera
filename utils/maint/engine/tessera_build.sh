@@ -32,15 +32,6 @@ FILE_DEFS_OWN_FOLDERS=(-I "$HELPER_TOP/includes")
 source "$TESSERA_BASE/base/exact_types/exact_types.sh"
 source "$TESSERA_FOLDER/tessera_sources.sh"
 
-# The file $1 as the linker of Windows takes it, such as D://a/file. The call exact_types_link_words of base takes a folder of
-# one letter after a colon as a drive of MSYS. The path D:/a/file has such a folder, and the second slash hides it
-tessera_manifest_path()
-{
-    local named
-    named="$(cygpath -m "$1")"
-    printf '%s\n' "${named/:\//:\/\/}"
-}
-
 # the words that compile a C source of the daemon or of tessera_run, in the array that $1 names
 tessera_words()
 {
@@ -65,7 +56,7 @@ tessera_build()
     local daemon_libraries=()
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
-            long_paths=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(tessera_manifest_path "$TESSERA_LONG_PATHS")")
+            long_paths=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TESSERA_LONG_PATHS")")
             daemon="$OUT/tessera_daemon.exe"
             daemon_libraries=(-lpdh)
             ;;
@@ -121,7 +112,7 @@ tessera_run_build()
     local run_libraries=()
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
-            long_paths=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(tessera_manifest_path "$TESSERA_LONG_PATHS")")
+            long_paths=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TESSERA_LONG_PATHS")")
             run="$OUT/tessera_run.exe"
             ;;
         *)
