@@ -17,8 +17,8 @@ extern "C"
 #define TESSERA_NVML_LIBRARY "libnvidia-ml.so.1"
 #endif
 
-    // A process that the daemon watches by its pid. Windows holds a handle of it. Linux holds a descriptor of it where
-    // the kernel gives one, and its start time from /proc in every case
+    // A process that the daemon watches by its pid. Windows holds a handle of it. Linux and macOS hold
+    // the time that it started
     typedef struct TesseraProcess TesseraProcess;
 
     // The process of `pid` watched, or EMBED_NULL where the system does not let this process watch it

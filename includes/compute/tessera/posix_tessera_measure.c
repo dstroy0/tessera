@@ -1,8 +1,8 @@
 // tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_tessera_measure.c: the calls of tessera's measure on Linux and macOS. A process watched through a descriptor
-// of it where the kernel gives one, and its start time. Linux gives the time in /proc, and macOS through sysctl. The
-// system gives no counters of device memory here, and NVML lists each process instead
+// posix_tessera_measure.c: the calls of tessera's measure on Linux and macOS. A process watched by its
+// start time. Linux gives the time in /proc, and macOS through sysctl. The system gives no counters of device memory
+// here, and NVML lists each process instead
 #if defined(__APPLE__)
 // the record of a process that sysctl gives is the system's own, outside POSIX
 #define _DARWIN_C_SOURCE
@@ -17,7 +17,6 @@
 struct TesseraProcess
 {
     unsigned long long pid;
-    int descriptor;
     unsigned long long started;
 };
 
@@ -92,14 +91,8 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
         return EMBED_NULL;
     }
     process->pid = pid;
-#if defined(SYS_pidfd_open)
-    // a process id fits the kernel_pid the kernel gives it
-    process->descriptor = (int)syscall(SYS_pidfd_open, (kernel_pid)pid, 0u);
-#else
-    process->descriptor = -1;
-#endif
     process->started = tessera_started(pid);
-    if ((process->descriptor < 0) && (process->started == 0ULL))
+    if (process->started == 0ULL)
     {
         platform_cell_released(process, platform_place_g_program_owner);
         return EMBED_NULL;
@@ -109,27 +102,11 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
 
 int tessera_process_lives(const TesseraProcess *process)
 {
-    if (process->descriptor >= 0)
-    {
-        KernelWait watch;
-        watch.fd = process->descriptor;
-        watch.events = KERNEL_POLLIN;
-        watch.revents = 0;
-        return kernel_poll(&watch, 1u, 0) == 0;
-    }
     return tessera_started(process->pid) == process->started;
 }
 
 void tessera_process_release(TesseraProcess *process)
 {
-    if (process == EMBED_NULL)
-    {
-        return;
-    }
-    if (process->descriptor >= 0)
-    {
-        kernel_close(process->descriptor);
-    }
     platform_cell_released(process, platform_place_g_program_owner);
 }
 

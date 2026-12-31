@@ -62,8 +62,6 @@ tessera_build()
             ;;
         *)
             daemon="$OUT/tessera_daemon"
-            # a program of Linux links no C library, EXACT_TYPES_LIBRARIES its static link; macOS keeps its libraries
-            [ "$(uname -s)" = Linux ] || daemon_libraries=(-ldl -lpthread)
             ;;
     esac
     # the two clients, then the three that the clients and the daemon both link, then the daemon's own
@@ -109,7 +107,6 @@ tessera_run_build()
     local linea_objects=("$@")
     local long_paths=()
     local run
-    local run_libraries=()
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
             long_paths=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TESSERA_LONG_PATHS")")
@@ -117,7 +114,6 @@ tessera_run_build()
             ;;
         *)
             run="$OUT/tessera_run"
-            [ "$(uname -s)" = Linux ] || run_libraries=(-ldl -lpthread)
             ;;
     esac
     rm -f "$run"
@@ -126,6 +122,6 @@ tessera_run_build()
     shared_objects_built words "$TESSERA_FOLDER"/tessera_run_{common,child,main}.c \
         "${PLATFORM_TESSERA_RUN_OWN[@]}" || return 1
     EXACT_TYPES_PROGRAM_FLAGS=()
-    exact_types_split_link "$run" "${long_paths[@]}" "${SHARED_OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${run_libraries[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
+    exact_types_split_link "$run" "${long_paths[@]}" "${SHARED_OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$run" ] || { echo "  build failed: tessera_run did not link"; return 1; }
 }

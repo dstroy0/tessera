@@ -80,9 +80,9 @@ else
     done
     rm -f "$OUT/tessera_daemon" "$OUT/tessera_run"
     "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$OUT/tessera_daemon" "${SHARED[@]}" "${DAEMON_OBJECTS[@]}" "${SEAL[@]}" \
-        "${LINK[@]}" -ldl -lpthread || exit 1
+        "${LINK[@]}" || exit 1
     "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$OUT/tessera_run" "${SHARED[@]}" "${RUN_OBJECTS[@]}" "${SEAL[@]}" \
-        "${LINK[@]}" -ldl -lpthread || exit 1
+        "${LINK[@]}" || exit 1
 fi
 
 HOST="$TOP/build/tessera_host"

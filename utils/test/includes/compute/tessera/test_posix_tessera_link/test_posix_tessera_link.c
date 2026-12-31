@@ -242,13 +242,9 @@ void test_a_process_is_watched_while_it_lives(void)
     TesseraProcess *const own = tessera_process_open(platform_process_id());
     TEST_ASSERT_NOT_NULL(own);
     TEST_ASSERT_TRUE(tessera_process_lives(own));
-    // the start time tells a process where the kernel gave no descriptor
-    const int descriptor = own->descriptor;
-    own->descriptor = -1;
-    TEST_ASSERT_TRUE(tessera_process_lives(own));
+    // a process that took the pid of another has a start time of its own
     own->started += 1ULL;
     TEST_ASSERT_FALSE(tessera_process_lives(own));
-    own->descriptor = descriptor;
     tessera_process_release(own);
     tessera_process_release(EMBED_NULL);
     // no process has a pid past the bound of the kernel

@@ -68,9 +68,6 @@ daemon_started()
     echo "  the run's daemon made no endpoint at $ENDPOINT"
     return 1
 }
-# a program of Linux links no C library, and macOS keeps its loader and its threads
-SYSTEM_LIBRARIES=()
-[ "$(uname -s)" = Linux ] || SYSTEM_LIBRARIES=(-ldl -lpthread)
 OBSIGNATIO="$TOP/deps/base/includes/codecs/obsignatio"
 OBSIGNATIO_CU="$TOP/deps/base/includes/codecs/obsignatio"
 INCLUDES=(-I "$MODULE" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU"
@@ -107,7 +104,7 @@ case "$(uname -s)" in
         if command -v nvcc > /dev/null 2>&1; then
             build_device()
             {
-                daemon_split_linked "$@" "${SYSTEM_LIBRARIES[@]}"
+                daemon_split_linked "$@"
             }
             build_seal()
             {
@@ -119,7 +116,7 @@ case "$(uname -s)" in
             # the daemon and tessera_run, and leaves out the two tests that take device memory
             build_device()
             {
-                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@" "${SYSTEM_LIBRARIES[@]}"
+                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@"
             }
             build_seal()
             {

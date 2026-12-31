@@ -8,7 +8,8 @@
 # Each job starts the daemon that it built and runs one job through it. An archive goes up only where that job ran.
 #
 # On Windows the build compiles through nvcc, and the job takes the compiler of CUDA from NVIDIA. The other systems build
-# with their own compiler. No daemon makes a CUDA context, and each finds a GPU through NVML as it starts.
+# with their own compiler. No daemon makes a CUDA context. The daemon of Windows finds each GPU through NVML as it starts. The
+# platform opens no library on Linux and macOS, and the daemon there gates the processors alone.
 
 name: binaries
 

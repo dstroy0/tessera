@@ -68,8 +68,10 @@ static void seal_test_lanes(EngineError *error)
     const ObsignatioLanesJobRequest host = {s_lanes, s_extent, nodes, error};
     unsigned char row_key[OBSIGNATIO_KEY_BYTES];
     unsigned char row[OBSIGNATIO_SIGNUM_BYTES];
+    // the seal takes each lane with its low byte first, in both byte orders
+    static const unsigned char s_first_row[6] = {1u, 0u, 2u, 0u, 3u, 0u};
     const ObsignatioSignumRequest first = {
-        (const unsigned char *)s_lanes, 6ULL, row_key, OBSIGNATIO_MODE_KEYED, row, OBSIGNATIO_SIGNUM_BYTES, error};
+        s_first_row, EMBED_SIZEOF(s_first_row), row_key, OBSIGNATIO_MODE_KEYED, row, OBSIGNATIO_SIGNUM_BYTES, error};
     seal_check((obsignatio_lanes_host(&host) == 0L) &&
                    (obsignatio_level_key(OBSIGNATIO_LEVEL_ROW, row_key, error) == 0L) &&
                    (obsignatio_signum(&first) == 0L) &&

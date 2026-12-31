@@ -64,6 +64,20 @@ check "a second daemon on the same folder finds the lock taken, and ends with no
 ends 1 "another daemon already answers" --idle 5 --state "$SCRATCH/second"
 check "a second daemon on another folder leaves the endpoint to the first" $?
 
+# The processor time of the run's daemon in ticks, a hundred a second. Linux gives it in /proc, and the check is for Linux
+# alone. A daemon with no job sleeps. A wait that returns at once makes it use a whole processor
+ticks()
+{
+    awk '{ print $14 + $15 }' "/proc/$HELD_PID/stat"
+}
+if [ -r "/proc/$HELD_PID/stat" ]; then
+    BEFORE="$(ticks)"
+    sleep 2
+    SPENT=$(($(ticks) - BEFORE))
+    [ "$SPENT" -lt 20 ]
+    check "a daemon with no job sleeps ($SPENT ticks of 200)" $?
+fi
+
 "$RUN" --processors > "$SCRATCH/usage.txt" 2>&1
 [ $? -eq 125 ] && grep -q "processors <count>" "$SCRATCH/usage.txt"
 check "words that tessera_run does not know give its usage" $?
