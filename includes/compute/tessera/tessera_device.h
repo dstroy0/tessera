@@ -10,6 +10,9 @@
 // The host counts the arrays first: a ledger of the host makes the same calls. The device then takes each array once
 // at its count, and a call that passes them is a refusal. The host daemon stays: it builds with no CUDA toolchain, and
 // makes no CUDA context. The build makes this one only where nvcc is.
+//
+// On Linux the first thread of the program makes each call of this header. The driver of the device loads a C library,
+// and that library has no storage for a thread that the platform started.
 
 #include "tessera_ledger_core_heap.h"
 

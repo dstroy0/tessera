@@ -439,7 +439,6 @@ job in WSL shares the Windows budget only through the Windows `tessera_run`.
 Run on WSL 2: kernel 6.18, gcc 13.3, CUDA 13.3, on the RTX 3070. Carry the sources to ext4 by git: a tree object
 from a scratch index, then `git archive`. The Linux build holds to these:
 
-- `posix_tessera_measure.c` needs `_GNU_SOURCE` for `syscall` and `pid_t`.
 - The timer thread runs while the daemon lives.
 - gcc warns on `noinline` together with `inline`, and the error helpers use `ENGINE_NOINLINE_HELPER`.
 - Platform-only strings sit behind their `#if`.

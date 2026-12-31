@@ -14,6 +14,9 @@
 // grid between the stages of the job with the barrier of the platform, and its device code decides each stage. The
 // cells of the job are on the temporary tier. The job thus gives them back last first: the cells of its kernel, then
 // its crossings.
+//
+// On Linux the first thread of the program makes each call of this header. The driver of the device loads a C library,
+// and that library has no storage for a thread that the platform started.
 
 #ifdef __cplusplus
 extern "C"

@@ -1,84 +1,18 @@
 // tessera - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_tessera_measure.c: the calls of tessera's measure on Linux and macOS. A process watched by its
-// start time. Linux gives the time in /proc, and macOS through sysctl. The system gives no counters of device memory
-// here, and NVML lists each process instead
-#if defined(__APPLE__)
-// the record of a process that sysctl gives is the system's own, outside POSIX
-#define _DARWIN_C_SOURCE
-#endif
+// posix_tessera_measure.c: the calls of tessera's measure on Linux and macOS. The time that a process started tells it
+// from a later process with the same pid. The system gives no counters of device memory here, and NVML lists each process
+// instead
 #include "platform/platform.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "tessera_measure_calls.h"
 
 #if (!defined(_WIN32))
-#include "platform/posix/posix_kernel.h"
 
 struct TesseraProcess
 {
     unsigned long long pid;
     unsigned long long started;
 };
-
-#if defined(__APPLE__)
-#include <sys/sysctl.h>
-#include <sys/time.h>
-
-// the start time of the process `pid` in microseconds, or 0 where no process has the pid or the one that has it ended
-static unsigned long long tessera_started(unsigned long long pid)
-{
-    struct kinfo_proc found;
-    embed_size size = EMBED_SIZEOF(found);
-    // Explicit cast takes the pid, which fits the int that the system gives each pid in
-    int name[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, (int)pid};
-    // the call succeeds with no bytes where no process has the pid
-    if ((sysctl(name, 4u, &found, &size, EMBED_NULL, 0u) != 0) || (size != EMBED_SIZEOF(found)) ||
-        (found.kp_proc.p_stat == SZOMB))
-    {
-        return 0ULL;
-    }
-    // Explicit casts take a time after 1970, which is not negative
-    return ((unsigned long long)found.kp_proc.p_starttime.tv_sec * 1000000ULL) +
-           (unsigned long long)found.kp_proc.p_starttime.tv_usec;
-}
-#else
-// the start time of the process `pid`, the twenty-second field of its stat file, or 0 where it has none
-static unsigned long long tessera_started(unsigned long long pid)
-{
-    char path[PLATFORM_ENVIRONMENT_PATH_BYTES];
-    {
-        VerbaLinea buffer_line = mmgr_line_over(path, EMBED_SIZEOF(path));
-        mmgr_line_put(&buffer_line, "/proc/");
-        mmgr_line_decimal(&buffer_line, pid, 1u);
-        mmgr_line_put(&buffer_line, "/stat");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    PlatformFile *const stat = platform_file_open(path, "r");
-    if (stat == EMBED_NULL)
-    {
-        return 0ULL;
-    }
-    char line[PLATFORM_ENVIRONMENT_PATH_BYTES];
-    const int read = platform_file_text_read(line, EMBED_SIZEOF(line), stat) != EMBED_NULL;
-    platform_file_close(stat);
-    const char *const after_name = read ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line,
-                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')')
-                                        : EMBED_NULL;
-    if (after_name == EMBED_NULL)
-    {
-        return 0ULL;
-    }
-    const char *field = after_name + 2;
-    for (unsigned int skipped = 0u; (field != EMBED_NULL) && (skipped < 19u); skipped += 1u)
-    {
-        field = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-        field = (field != EMBED_NULL) ? (field + 1) : EMBED_NULL;
-    }
-    return (field != EMBED_NULL)
-               ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = EMBED_NULL, .base = 10)
-               : 0ULL;
-}
-#endif
 
 TesseraProcess *tessera_process_open(unsigned long long pid)
 {
@@ -91,7 +25,7 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
         return EMBED_NULL;
     }
     process->pid = pid;
-    process->started = tessera_started(pid);
+    process->started = platform_process_start_time(pid);
     if (process->started == 0ULL)
     {
         platform_cell_released(process, platform_place_g_program_owner);
@@ -102,7 +36,7 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
 
 int tessera_process_lives(const TesseraProcess *process)
 {
-    return tessera_started(process->pid) == process->started;
+    return platform_process_start_time(process->pid) == process->started;
 }
 
 void tessera_process_release(TesseraProcess *process)
