@@ -1091,3 +1091,7 @@ number	source
 0x0442	deps/export/utils/test/includes/program/machine/test_settings_in_force/unity_runner.c
 0x0443	deps/export/utils/test/includes/text/json_tree/test_json_tree_text/test_json_tree_text.c
 0x0444	deps/export/utils/test/includes/text/json_tree/test_json_tree_text/unity_runner.c
+0x0445	deps/base/utils/test/includes/formats/test_claimed_records/test_claimed_records.c
+0x0446	deps/base/utils/test/includes/formats/test_claimed_records/unity_runner.c
+0x0447	deps/base/utils/test/includes/formats/test_claimed_sizes/test_claimed_sizes.c
+0x0448	deps/base/utils/test/includes/formats/test_claimed_sizes/unity_runner.c
