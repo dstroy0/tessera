@@ -5,8 +5,9 @@
     python utils/tools/cuda_compiler.py <version> <folder>
 
 NVIDIA publishes each part of the toolkit as an archive, with a manifest that names the SHA-256 of each. The script
-takes nvcc, its headers, its runtime and its code generator, checks each archive against the manifest, and unpacks them
-into one folder. The folder then has the layout of a toolkit, and CUDA_PATH names it for the build scripts."""
+takes nvcc, its headers, its runtime, its code generator and the header of NVML. It checks each archive against the
+manifest, and unpacks them into one folder. The folder then has the layout of a toolkit, and CUDA_PATH names it for the
+build scripts."""
 
 import hashlib
 import io
@@ -20,7 +21,7 @@ import urllib.request
 import zipfile
 
 SERVER = "https://developer.download.nvidia.com/compute/cuda/redist/"
-PARTS = ("cuda_nvcc", "cuda_crt", "cuda_cudart", "libnvvm", "libnvptxcompiler")
+PARTS = ("cuda_nvcc", "cuda_crt", "cuda_cudart", "libnvvm", "libnvptxcompiler", "cuda_nvml_dev")
 SYSTEMS = {("Windows", "AMD64"): "windows-x86_64", ("Linux", "x86_64"): "linux-x86_64", ("Linux", "aarch64"): "linux-sbsa"}
 
 
@@ -62,6 +63,10 @@ def main():
             return 1
         unpacked(listed["relative_path"], content, folder)
         print("  %s %s" % (part, manifest[part]["version"]))
+    # the archives of Linux have their libraries in lib, and the profile of nvcc names lib64
+    wide = os.path.join(folder, "lib64")
+    if platform.system() == "Linux" and not os.path.lexists(wide):
+        os.symlink("lib", wide)
     print("  the compiler is in %s" % folder)
     return 0
 

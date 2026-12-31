@@ -5,39 +5,10 @@
 #include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "tessera_nvml.h"
 #include "tessera_text.h"
 
-#define TESSERA_NVML_SUCCESS 0
-#define TESSERA_NVML_INSUFFICIENT_SIZE 7
-#define TESSERA_NVML_NOT_AVAILABLE 0xFFFFFFFFFFFFFFFFULL
 #define TESSERA_UUID_TEXT 41u
-
-typedef struct
-{
-    unsigned long long total;
-    unsigned long long free;
-    unsigned long long used;
-} TesseraNvmlMemory;
-
-typedef struct
-{
-    unsigned int pid;
-    unsigned long long used;
-    unsigned int gpu_instance;
-    unsigned int compute_instance;
-} TesseraNvmlProcess;
-
-// the bytes of a UUID's text as NVML writes it, its terminator among them
-#define TESSERA_NVML_UUID_BYTES 96u
-
-typedef int (*TesseraNvmlInit)(void);
-typedef int (*TesseraNvmlShutdown)(void);
-typedef int (*TesseraNvmlHandle)(const char *uuid, void **device);
-typedef int (*TesseraNvmlCount)(unsigned int *count);
-typedef int (*TesseraNvmlHandleIndex)(unsigned int index, void **device);
-typedef int (*TesseraNvmlUuid)(void *device, char *uuid, unsigned int length);
-typedef int (*TesseraNvmlMemoryInfo)(void *device, TesseraNvmlMemory *memory);
-typedef int (*TesseraNvmlProcesses)(void *device, unsigned int *count, TesseraNvmlProcess *processes);
 
 struct TesseraMeasure
 {
@@ -52,11 +23,6 @@ struct TesseraMeasure
     unsigned long long host_capacity;
     TesseraCounters *counters;
 };
-
-static void *tessera_symbol(void *library, const char *name)
-{
-    return platform_library_symbol(library, name);
-}
 
 // The UUID's five groups of bytes, which a dash divides in its text
 #define TESSERA_UUID_GROUPS 5u
@@ -97,22 +63,22 @@ static int tessera_uuid_bytes(const char *text, unsigned char device[TESSERA_DEV
 
 unsigned int tessera_measure_devices(unsigned char (*devices)[TESSERA_DEVICE_BYTES], unsigned int capacity)
 {
-    void *const library = platform_library_opened(TESSERA_NVML_LIBRARY);
+    void *const library = tessera_nvml_opened();
     if (library == EMBED_NULL)
     {
         return 0u;
     }
     // the code converts each symbol back to the type that the library exports it with
-    const TesseraNvmlInit init = (TesseraNvmlInit)tessera_symbol(library, "nvmlInit_v2");
+    const TesseraNvmlInit init = (TesseraNvmlInit)tessera_nvml_symbol(library, "nvmlInit_v2");
     // the code converts each symbol back to the type that the library exports it with
-    const TesseraNvmlShutdown shutdown = (TesseraNvmlShutdown)tessera_symbol(library, "nvmlShutdown");
+    const TesseraNvmlShutdown shutdown = (TesseraNvmlShutdown)tessera_nvml_symbol(library, "nvmlShutdown");
     // the code converts each symbol back to the type that the library exports it with
-    const TesseraNvmlCount count_read = (TesseraNvmlCount)tessera_symbol(library, "nvmlDeviceGetCount_v2");
+    const TesseraNvmlCount count_read = (TesseraNvmlCount)tessera_nvml_symbol(library, "nvmlDeviceGetCount_v2");
     // the code converts each symbol back to the type that the library exports it with
     const TesseraNvmlHandleIndex handle =
-        (TesseraNvmlHandleIndex)tessera_symbol(library, "nvmlDeviceGetHandleByIndex_v2");
+        (TesseraNvmlHandleIndex)tessera_nvml_symbol(library, "nvmlDeviceGetHandleByIndex_v2");
     // the code converts each symbol back to the type that the library exports it with
-    const TesseraNvmlUuid uuid_read = (TesseraNvmlUuid)tessera_symbol(library, "nvmlDeviceGetUUID");
+    const TesseraNvmlUuid uuid_read = (TesseraNvmlUuid)tessera_nvml_symbol(library, "nvmlDeviceGetUUID");
     unsigned int count = 0u;
     const int listed = (init != EMBED_NULL) && (shutdown != EMBED_NULL) && (count_read != EMBED_NULL) &&
                        (handle != EMBED_NULL) && (uuid_read != EMBED_NULL) && (init() == TESSERA_NVML_SUCCESS);
@@ -135,7 +101,7 @@ unsigned int tessera_measure_devices(unsigned char (*devices)[TESSERA_DEVICE_BYT
     {
         shutdown();
     }
-    platform_library_closed(library);
+    tessera_nvml_closed(library);
     return found;
 }
 
@@ -182,18 +148,18 @@ TesseraMeasure *tessera_measure_open(const unsigned char device[TESSERA_DEVICE_B
     }
     // under WSL NVML still reads the device whole, but each job's process reports its own bytes
     measure->reported = tessera_self_paravirtual();
-    measure->library = platform_library_opened(TESSERA_NVML_LIBRARY);
+    measure->library = tessera_nvml_opened();
     // the code converts each symbol back to the type that the library exports it with
-    const TesseraNvmlInit init = (TesseraNvmlInit)tessera_symbol(measure->library, "nvmlInit_v2");
+    const TesseraNvmlInit init = (TesseraNvmlInit)tessera_nvml_symbol(measure->library, "nvmlInit_v2");
     // the code converts each symbol back to the type that the library exports it with
-    const TesseraNvmlHandle handle = (TesseraNvmlHandle)tessera_symbol(measure->library, "nvmlDeviceGetHandleByUUID");
+    const TesseraNvmlHandle handle = (TesseraNvmlHandle)tessera_nvml_symbol(measure->library, "nvmlDeviceGetHandleByUUID");
     // the code converts each symbol back to the type that the library exports it with
-    measure->shutdown = (TesseraNvmlShutdown)tessera_symbol(measure->library, "nvmlShutdown");
+    measure->shutdown = (TesseraNvmlShutdown)tessera_nvml_symbol(measure->library, "nvmlShutdown");
     // the code converts each symbol back to the type that the library exports it with
-    measure->memory_info = (TesseraNvmlMemoryInfo)tessera_symbol(measure->library, "nvmlDeviceGetMemoryInfo");
+    measure->memory_info = (TesseraNvmlMemoryInfo)tessera_nvml_symbol(measure->library, "nvmlDeviceGetMemoryInfo");
     // the code converts each symbol back to the type that the library exports it with
     measure->processes =
-        (TesseraNvmlProcesses)tessera_symbol(measure->library, "nvmlDeviceGetComputeRunningProcesses_v3");
+        (TesseraNvmlProcesses)tessera_nvml_symbol(measure->library, "nvmlDeviceGetComputeRunningProcesses_v3");
     char uuid[TESSERA_UUID_TEXT];
     tessera_uuid_text(device, uuid);
     int ok = (measure->library != EMBED_NULL) && (init != EMBED_NULL) && (handle != EMBED_NULL) &&
@@ -226,7 +192,7 @@ void tessera_measure_close(TesseraMeasure *measure)
     }
     if (measure->library != EMBED_NULL)
     {
-        platform_library_closed(measure->library);
+        tessera_nvml_closed(measure->library);
     }
     platform_cell_released(measure, platform_place_g_program_owner);
 }

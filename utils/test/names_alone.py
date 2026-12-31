@@ -48,13 +48,14 @@ def sources():
 
 
 def declared():
+    """Each name before a bracket in the headers. A comment declares nothing, and its words do not count."""
     names = set()
     for part in PARTS:
         for at, _, files in os.walk(os.path.join(part, "includes")):
             for name in files:
                 if name.endswith(".h"):
                     with open(os.path.join(at, name), encoding="utf-8", errors="replace") as handle:
-                        names |= set(re.findall(r"\b([a-z]\w+)\s*\(", handle.read()))
+                        names |= set(re.findall(r"\b([a-z]\w+)\s*\(", re.sub(r"//[^\n]*", "", handle.read())))
     return names
 
 

@@ -65,7 +65,7 @@ else
     done
     DAEMON_OBJECTS=()
     for source in "$DAEMON_DIRECTORY"/tessera_{ledger,measure}.c "$DAEMON_DIRECTORY"/tessera_daemon_main.c \
-                  "${PLATFORM_TESSERA_MEASURE[@]}" "${PLATFORM_TESSERA_SERVE[@]}"; do
+                  "${PLATFORM_TESSERA_MEASURE[@]}" "${PLATFORM_TESSERA_SERVE[@]}" "${PLATFORM_PROGRAMS[@]}"; do
         DAEMON_OBJECTS+=("$(compiled "$source")") || exit 1
     done
     RUN_OBJECTS=()
@@ -87,11 +87,19 @@ else
         "${LINK[@]}" || exit 1
 fi
 
+# the helper of the daemon of Linux, which calls NVML for it
+PROGRAMS=("tessera_run$SUFFIX" "tessera_daemon$SUFFIX")
+if [ "$(uname -s)" = Linux ]; then
+    tessera_nvml_built "$OUT/tessera_nvml" cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" \
+        -O2 "${INCLUDES[@]}" || exit 1
+    PROGRAMS+=(tessera_nvml)
+fi
+
 HOST="$TOP/build/tessera_host"
 mkdir -p "$HOST"
 rm -f "$HOST"/*.replaced 2> /dev/null
 PUBLISHED=1
-for name in "tessera_run$SUFFIX" "tessera_daemon$SUFFIX"; do
+for name in "${PROGRAMS[@]}"; do
     if [ -f "$HOST/$name" ]; then
         mv -f "$HOST/$name" "$HOST/$name.$(date +%Y%m%d_%H%M%S).replaced" || PUBLISHED=0
     fi

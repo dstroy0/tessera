@@ -24,6 +24,21 @@ struct TesseraCounters
     PDH_HCOUNTER counter;
 };
 
+void *tessera_nvml_opened(void)
+{
+    return platform_library_opened(TESSERA_NVML_LIBRARY);
+}
+
+void *tessera_nvml_symbol(void *library, const char *name)
+{
+    return platform_library_symbol(library, name);
+}
+
+void tessera_nvml_closed(void *library)
+{
+    platform_library_closed(library);
+}
+
 TesseraProcess *tessera_process_open(unsigned long long pid)
 {
     // The daemon watches a process across many calls until tessera_process_release, and no call holds that life. The

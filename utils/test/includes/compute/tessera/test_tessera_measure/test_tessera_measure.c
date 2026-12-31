@@ -18,9 +18,8 @@ static int s_opens;
 static const char *s_lacks;
 static int s_closed;
 
-static void *opened_given(const char *name)
+static void *opened_given(void)
 {
-    TEST_ASSERT_EQUAL_STRING(TESSERA_NVML_LIBRARY, name);
     return s_opens ? &s_library : EMBED_NULL;
 }
 
@@ -76,13 +75,13 @@ void tessera_counters_close(TesseraCounters *counters)
     s_counters_closed += (counters != EMBED_NULL) ? 1 : 0;
 }
 
-#define platform_library_opened opened_given
-#define platform_library_symbol symbol_given
-#define platform_library_closed closed_given
+#define tessera_nvml_opened opened_given
+#define tessera_nvml_symbol symbol_given
+#define tessera_nvml_closed closed_given
 #include "compute/tessera/tessera_measure.c"
-#undef platform_library_opened
-#undef platform_library_symbol
-#undef platform_library_closed
+#undef tessera_nvml_opened
+#undef tessera_nvml_symbol
+#undef tessera_nvml_closed
 #include "compute/tessera/tessera_paths.c"
 
 // ---- the library of NVML ----

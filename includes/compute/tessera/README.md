@@ -469,7 +469,7 @@ growth, the peak retained, the wake. A daemon in reported mode ignores these fra
 | measure | 9 cases, 0 failed: this process read 0 bytes, then 427,819,008 after allocating 256 MiB |
 | job | 24 checks, 0 failed: declared 64 MiB, grew to and peaked at 427,819,008 |
 
-gcc builds all of it with 0 warnings. On a native Linux driver the daemon measures each pid through NVML and
+gcc builds all of it with 0 warnings. On a native Linux driver the daemon measures each pid through its helper of NVML and
 ignores reports. This machine has no native Linux NVIDIA driver, so that path has not run.
 
 **One endpoint, one daemon.** A daemon that binds the endpoint itself, as one started by hand does, first connects to
@@ -478,9 +478,13 @@ one it bound.
 
 ## Service files
 
-The daemon of Linux and of macOS loads no library, and so no NVML. It gates the host's processors and no GPU.
+The daemon of Linux is a static program and loads no library. A program of its own, `tessera_nvml`, lies beside it. That
+program links NVML and answers the daemon through a pipe. NVML loads the C library, which has thread storage for the first
+thread of a program alone, and the helper has one thread. On a machine with no driver of NVIDIA the helper does not start,
+and the daemon gates the processors alone. A helper that dies starts anew at the next ask. It ends as its daemon ends. The
+daemon of macOS gates no GPU.
 
-The system has one daemon. It gates the host's processors, and on Windows every GPU that NVML lists. It has one
+The system has one daemon. It gates the host's processors, and on Windows and Linux every GPU that NVML lists. It has one
 ledger of every job of every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
 
 **`file tessera <job>` runs a job of the service,** and only when the reader names it. No build and no test runs
@@ -565,7 +569,7 @@ answer.
 ## Not built yet
 
 - A native Linux run, measuring by pid through NVML, including a container's job. This machine has no native Linux
-  NVIDIA driver.
+  NVIDIA driver. On GitHub a stand-in of NVML answers the helper, and the header of NVIDIA checks each record and name.
 - A container on WSL reports its own bytes only when `/dev/dxg` is in it (`--gpus`). The probe above had
   none.
 - A job from WSL can't use the Windows daemon, which could measure it by the Windows pid.

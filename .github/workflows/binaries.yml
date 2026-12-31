@@ -8,8 +8,11 @@
 # Each job starts the daemon that it built and runs one job through it. An archive goes up only where that job ran.
 #
 # On Windows the build compiles through nvcc, and the job takes the compiler of CUDA from NVIDIA. The other systems build
-# with their own compiler. No daemon makes a CUDA context. The daemon of Windows finds each GPU through NVML as it starts. The
-# platform opens no library on Linux and macOS, and the daemon there gates the processors alone.
+# with their own compiler.
+#
+# No daemon makes a CUDA context. The daemon of Windows finds each GPU through NVML as it starts. The
+# daemon of Linux asks tessera_nvml, a program of its own that links NVML. The archive has both. The daemon of macOS gates
+# the processors alone.
 
 name: binaries
 
@@ -113,7 +116,9 @@ jobs:
             *) cp build/tessera_host/tessera_daemon build/tessera_host/tessera_run "$packed/" ;;
           esac
           case "$TARGET" in
-            linux-*) cp includes/compute/tessera/service/tessera.service includes/compute/tessera/service/tessera.socket "$packed/" ;;
+            linux-*)
+              cp build/tessera_host/tessera_nvml includes/compute/tessera/service/tessera.service \
+                includes/compute/tessera/service/tessera.socket "$packed/" ;;
             macos-*) cp includes/compute/tessera/service/orior.tessera.plist "$packed/" ;;
           esac
           cd dist

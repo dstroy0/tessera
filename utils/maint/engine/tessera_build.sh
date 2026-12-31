@@ -96,6 +96,9 @@ tessera_build()
     daemon_objects+=("${SHARED_OBJECTS[@]}")
     shared_objects_built words "${PLATFORM_TESSERA_SERVE[@]}" || return 1
     daemon_objects+=("${SHARED_OBJECTS[@]}")
+    # the daemon of Linux starts its helper of NVML through the programs of the platform
+    shared_objects_built words "${PLATFORM_PROGRAMS[@]}" || return 1
+    daemon_objects+=("${SHARED_OBJECTS[@]}")
     # the client starts the system's daemon through the programs of the platform, and joins it through its link, which
     # it links
     shared_objects_built words "${PLATFORM_PROGRAMS[@]}" "${PLATFORM_TESSERA_LINK[@]}" || return 1
@@ -113,7 +116,9 @@ tessera_build()
     EXACT_TYPES_PROGRAM_FLAGS=()
     exact_types_split_link "$daemon" "${long_paths[@]}" "${daemon_objects[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${daemon_libraries[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$daemon" ] || { echo "  build failed: the tessera daemon did not link"; return 1; }
-    tessera_runtime_free "$daemon"
+    tessera_runtime_free "$daemon" || return 1
+    # tessera_words gives the words of a C source, and the helper lies beside the daemon
+    tessera_nvml_built "$OUT/tessera_nvml" "${words[@]}"
 }
 
 # tessera_run_build builds tessera_run, the host job's wrapper, beside the daemon tessera_build made, from the same

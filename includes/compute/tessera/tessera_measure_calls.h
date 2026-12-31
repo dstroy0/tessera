@@ -17,6 +17,17 @@ extern "C"
 #define TESSERA_NVML_LIBRARY "libnvidia-ml.so.1"
 #endif
 
+    // NVML opened for the measure, or EMBED_NULL where the system has none. Windows loads the library into the daemon. On
+    // Linux the helper tessera_nvml links it, and each call goes to that program (posix_tessera_nvml.c). One thread at a
+    // time makes these calls and those of the symbols
+    void *tessera_nvml_opened(void);
+
+    // the call of NVML named `name`, or EMBED_NULL where the library lacks it
+    void *tessera_nvml_symbol(void *library, const char *name);
+
+    // NVML let go
+    void tessera_nvml_closed(void *library);
+
     // A process that the daemon watches by its pid. Windows holds a handle of it. Linux and macOS hold
     // the time that it started
     typedef struct TesseraProcess TesseraProcess;

@@ -204,7 +204,7 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         build_host -c "$MODULE/tessera_paths.c" -o "$PATHS_OBJECT"
         # the measure's calls into the system, from the platform
         MEASURE_PLATFORM=()
-        for source in "${PLATFORM_TESSERA_MEASURE[@]}"; do
+        for source in "${PLATFORM_TESSERA_MEASURE[@]}" "${PLATFORM_PROGRAMS[@]}"; do
             MEASURE_PLATFORM+=("$OUT/$(basename "$source" .c)_host.$OBJECT")
             rm -f "${MEASURE_PLATFORM[-1]}"
             build_host -c "$source" -o "${MEASURE_PLATFORM[-1]}"
@@ -240,17 +240,17 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         SEAL_OBJECTS+=("${SEAL_OBJECT:-$object}")
     done
     # the client starts the system's daemon through the programs of the platform, and joins it through its link. The
-    # daemon links neither. The history test compiles the source of the daemon and links the other objects of the daemon
+    # daemon links the programs for its helper of NVML, and no link. The history test compiles the source of the daemon and links the other objects of the daemon
     DAEMON_OBJECTS=()
     CLIENT_OBJECTS=()
     HISTORY_OBJECTS=()
     for object in "${OBJECTS[@]}"; do
         case "$object" in
-            *tessera_client_*_tessera.$OBJECT|*platform_*_programs_tessera.$OBJECT|*_tessera_link_tessera.$OBJECT)
+            *tessera_client_*_tessera.$OBJECT|*_tessera_link_tessera.$OBJECT)
                 CLIENT_OBJECTS+=("$object") ;;
             *tessera_daemon_*_tessera.$OBJECT|*tessera_ledger_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
             # the daemon's measure, and its calls into the system from the platform
-            *tessera_measure_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
+            *tessera_measure_tessera.$OBJECT|*_tessera_nvml_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
             # the calls of the daemon's endpoint into the system, from the platform
             *_tessera_serve_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
             *tessera_paths_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); CLIENT_OBJECTS+=("$object") ;;
@@ -275,6 +275,24 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
     else
         echo "  build failed: tessera_history_test did not compile"
         FAILED=1
+    fi
+    # the daemon's helper of NVML, beside the daemon before it starts, and the test of both
+    if [ "$(uname -s)" = Linux ]; then
+        rm -f "$OUT/tessera_nvml_test"
+        tessera_nvml_built "$OUT/tessera_nvml" build_host || FAILED=1
+        mkdir -p "$OUT/stand_in"
+        # the stand-in names the C library, as NVML does, and the loader starts both
+        cc -std=c11 -shared -fPIC -O2 -nostdlib "${INCLUDES[@]}" -Wl,-soname=libnvidia-ml.so.1 -Wl,--hash-style=gnu \
+            -o "$OUT/stand_in/libnvidia-ml.so.1" "$TEST/tessera_nvml_stand_in.c" -Wl,--no-as-needed -lc || FAILED=1
+        NVML_OBJECTS=()
+        for object in "${OBJECTS[@]}"; do
+            case "$object" in
+                *tessera_measure_tessera.o|*tessera_paths_tessera.o|*tessera_self_tessera.o|*_programs_tessera.o)
+                    NVML_OBJECTS+=("$object") ;;
+            esac
+        done
+        build_host "$TEST/tessera_nvml_test.c" "${NVML_OBJECTS[@]}" "${PLATFORM_LINK[@]}" -o "$OUT/tessera_nvml_test"
+        [ -f "$OUT/tessera_nvml_test" ] || { echo "  build failed: tessera_nvml_test did not link"; FAILED=1; }
     fi
     # the calls of the seal that need no device
     rm -f "$OUT/tessera_seal_test$SUFFIX" "$OUT/tessera_seal_test.$OBJECT"
@@ -356,6 +374,13 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
                 STATUS=$?
                 echo "  tessera_crash_test exit $STATUS"
                 [ "$STATUS" -eq 0 ] || FAILED=1
+                # The loader of the system starts the helper, and a machine that emulates its processor has no such loader
+                if [ "$(uname -s)" = Linux ] && { [ -n "${QEMU_LD_PREFIX:-}" ] || cc -dumpmachine | grep -q "^$(uname -m)"; }; then
+                    bash "$TEST/tessera_nvml_test.sh" "$OUT" "$OUT/stand_in" "$ENDPOINT" "$OUT/nvml_test"
+                    STATUS=$?
+                    echo "  tessera_nvml_test exit $STATUS"
+                    [ "$STATUS" -eq 0 ] || FAILED=1
+                fi
                 ;;
         esac
     else

@@ -26,18 +26,29 @@ static unsigned long long tessera_serve_word(int descriptor)
     return (unsigned long long)descriptor;
 }
 
+// `descriptor` kept from each program that the daemon starts. A child with a socket of a client would keep it open
+// past the daemon's own close
+static void tessera_serve_own(int descriptor)
+{
+    (void)kernel_fcntl(descriptor, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
+}
+
 void tessera_serve_handed(TesseraServe *serve)
 {
     int listening = -1;
     serve->handed = platform_socket_handed(&listening);
     serve->listening = serve->handed ? tessera_serve_word(listening) : 0ULL;
+    if (serve->handed)
+    {
+        tessera_serve_own(listening);
+    }
 }
 
 TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint, const char *lock_path)
 {
     serve->endpoint = endpoint;
     // the lock lasts as long as the process, and a second daemon finds it taken
-    const int lock = (lock_path != EMBED_NULL) ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600) : -1;
+    const int lock = (lock_path != EMBED_NULL) ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_CLOEXEC, 0600) : -1;
     if ((lock < 0) || (kernel_flock(lock, KERNEL_LOCK_EX | KERNEL_LOCK_NB) != 0))
     {
         return TESSERA_SERVE_LOCKED;
@@ -75,6 +86,7 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
     {
         return TESSERA_SERVE_UNBOUND;
     }
+    tessera_serve_own(listening);
     serve->endpoint_device = (unsigned long long)facts.st_dev;
     serve->endpoint_inode = (unsigned long long)facts.st_ino;
     serve->listening = tessera_serve_word(listening);
@@ -90,6 +102,7 @@ TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link,
     {
         return TESSERA_ACCEPT_DROPPED;
     }
+    tessera_serve_own(accepted);
 #if defined(KERNEL_SO_NOSIGPIPE)
     // The send of macOS has no flag for it. The socket takes the option, and a write to a client that went gives an error
     const int unsignaled = 1;
@@ -98,7 +111,7 @@ TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link,
     // the peer's process, as the kernel reports it for the socket, and the wake of the peer's thread
     unsigned int named_pid = 0u;
     int wake[2] = {-1, -1};
-    if (!platform_socket_peer(accepted, &named_pid) || (kernel_pipe2(wake, 0) != 0))
+    if (!platform_socket_peer(accepted, &named_pid) || (kernel_pipe2(wake, KERNEL_O_CLOEXEC) != 0))
     {
         kernel_close(accepted);
         return TESSERA_ACCEPT_DROPPED;

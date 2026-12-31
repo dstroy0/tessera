@@ -17,7 +17,7 @@ Tessera shares the memory of a GPU and the processors of its host between progra
 
 It runs on Windows, Linux and macOS. On Linux it runs on x86-64, on arm64 with the Raspberry Pi among them, and on POWER in both byte orders (ppc64le and ppc64). It gates processor jobs on each of them.
 
-It gates GPU jobs on NVIDIA devices, on Windows alone. The daemon reads each GPU through NVML of NVIDIA. NVML needs a C library, and the programs of Linux link none and load no library. The daemon of Linux and of macOS thus gates no GPU.
+It gates GPU jobs on NVIDIA devices, on Windows and Linux. The daemon reads each GPU through NVML of NVIDIA. NVML needs a C library, and the daemon of Linux links none and loads no library. A small program beside it, `tessera_nvml`, reads NVML for it. Its tests use a stand-in of NVML, and no test covers a Linux machine with a GPU of its own. The daemon of macOS gates no GPU.
 
 ## Run a command as a job
 

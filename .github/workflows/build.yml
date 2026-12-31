@@ -41,6 +41,35 @@ jobs:
         run: |
           "$(command -v python3 || command -v python)" utils/test/names_alone.py
 
+  # The build of Linux with the compiler of CUDA, which a machine with a GPU has. The runner has no GPU and no driver. A
+  # stand-in of NVML answers the helper of the daemon. The header and the library of NVIDIA check each record, number and
+  # name that the helper takes from NVML
+  nvidia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The compiler of CUDA and NVML
+        run: |
+          python utils/tools/cuda_compiler.py 13.3.1 build/cuda
+          echo "CUDA_PATH=$PWD/build/cuda" >> "$GITHUB_ENV"
+          echo "$PWD/build/cuda/bin" >> "$GITHUB_PATH"
+      - name: The header of NVML
+        run: |
+          library="$(find build/cuda -name libnvidia-ml.so | head -1)"
+          cc -std=c11 -Wall -Wextra -Werror -I build/cuda/include -I includes -o build/nvml_header_check \
+            utils/test/includes/compute/tessera/tessera_nvml_header_check.c "$library"
+      - name: The programs
+        run: |
+          nvcc --version
+          bash includes/compute/tessera/build.sh
+      - name: The daemon suite
+        run: bash utils/test/includes/compute/tessera/run.sh --host
+
   # The daemon suite of POWER in both byte orders. GitHub has no runner of POWER. A cross compiler builds the suite, and
   # QEMU runs it on the runner of x86-64. QEMU there does not show the weaker order of memory of the processor
   power:
