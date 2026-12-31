@@ -18,6 +18,7 @@ on:
       - "includes/**/*.h"
       - "utils/maint/source/bounds_check.py"
       - "utils/maint/source/bounds_read.tsv"
+      - "utils/maint/source/bounds_sample.txt"
       - "utils/maint/engine/clangd_database.py"
       - ".github/workflows/bounds.yml"
   pull_request:
@@ -26,6 +27,7 @@ on:
       - "includes/**/*.h"
       - "utils/maint/source/bounds_check.py"
       - "utils/maint/source/bounds_read.tsv"
+      - "utils/maint/source/bounds_sample.txt"
       - "utils/maint/engine/clangd_database.py"
       - ".github/workflows/bounds.yml"
   workflow_dispatch:

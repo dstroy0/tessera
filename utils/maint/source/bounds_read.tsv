@@ -2,3 +2,9 @@
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
 # unread ceiling: 0
+includes/compute/tessera/posix_tessera_link.c	tessera_link_joined	address.sun_path	endpoint	1	bounded	24f0b10054bcaebd	the check before the copy refuses a length that is not below the size of sun_path
+includes/compute/tessera/posix_tessera_serve.c	tessera_serve_opened	address.sun_path	endpoint	1	bounded	81c88c3c39024ab8	the check before the copy refuses a length that is not below the size of sun_path
+includes/compute/tessera/tessera_daemon_main.c	daemon_ticket_note	text + body	note	1	bounded	50dfbf71c28ee30a	the check before the copy refuses a body and a note that together are not below the size of text
+includes/compute/tessera/tessera_paths.c	tessera_text_staged	staged	text	1	bounded	95de90024d62b10f	the cell has eight bytes for each eight of the length, and eight more
+includes/compute/tessera/tessera_run_common.c	run_signum	text	name	1	bounded	d16660b103c0b2f1	the cell has the length of the name and of each word, with one byte more for each
+includes/compute/tessera/tessera_run_common.c	run_signum	text + at_byte	arguments[at]	1	bounded	807f653adbdcb9a0	the cell has the length of the name and of each word, and the loop steps by the same lengths
