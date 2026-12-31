@@ -4,10 +4,14 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/compute/tessera/tessera_self.c
 //
-// The release of the kernel, the library of dxcore and the cores of the processor are stand-ins
+// The release of the kernel, the driver of a paravirtual device and the cores of the processor are stand-ins
 #include "compute/tessera/tessera.h"
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
+
+#if defined(__linux__)
+#include "platform/posix/posix_kernel.h"
+#endif
 
 // ---- the stand-ins ----
 
@@ -44,30 +48,31 @@ EMBED_UNUSED static int file_close_given(PlatformFile *file)
     return 0;
 }
 
-// the library of dxcore: how many opens fail before one succeeds, and the symbol that it lacks
-static int s_library;
-static int s_opens_failed;
-static const char *s_lacks;
-static int s_closed;
+#if defined(__linux__)
+// the driver: whether it opens, and the files and the adapters that are open
+#define DRIVER 9
+static int s_driver_opens;
+static int s_files_open;
+static int s_adapters_open;
 
-EMBED_UNUSED static void *opened_given(const char *name)
+static int driver_opened(const char *path, int flags, kernel_mode mode)
 {
-    (void)name;
-    if (s_opens_failed > 0)
-    {
-        s_opens_failed -= 1;
-        return EMBED_NULL;
-    }
-    return &s_library;
+    (void)mode;
+    TEST_ASSERT_EQUAL_STRING("/dev/dxg", path);
+    TEST_ASSERT_TRUE((flags & KERNEL_O_CLOEXEC) != 0);
+    s_files_open += s_driver_opens;
+    return s_driver_opens ? DRIVER : -1;
 }
 
-EMBED_UNUSED static void *symbol_given(void *library, const char *name);
-
-EMBED_UNUSED static void closed_given(void *library)
+static int driver_closed(int descriptor)
 {
-    (void)library;
-    s_closed += 1;
+    TEST_ASSERT_EQUAL_INT(DRIVER, descriptor);
+    s_files_open -= 1;
+    return 0;
 }
+
+static int driver_asked(int descriptor, unsigned long request, void *argument);
+#endif
 
 // the cores of the processor, each the mask of its logical processors
 static unsigned int s_core_count;
@@ -92,55 +97,57 @@ static unsigned int processors_given(void)
 #define platform_file_open file_open_given
 #define platform_file_text_read file_text_given
 #define platform_file_close file_close_given
-#define platform_library_opened opened_given
-#define platform_library_symbol symbol_given
-#define platform_library_closed closed_given
+#define kernel_open driver_opened
+#define kernel_ioctl driver_asked
+#define kernel_close driver_closed
 #define platform_processor_cores cores_given
 #include "compute/tessera/tessera_self.c"
 #undef platform_processors
 #undef platform_file_open
 #undef platform_file_text_read
 #undef platform_file_close
-#undef platform_library_opened
-#undef platform_library_symbol
-#undef platform_library_closed
+#undef kernel_open
+#undef kernel_ioctl
+#undef kernel_close
 #undef platform_processor_cores
 
-// ---- the library of dxcore ----
+// ---- the driver of the paravirtual device ----
 
+#if defined(__linux__)
 static int s_enumerate_status;
 static int s_query_status;
 static unsigned int s_adapter_count;
 
-static int enumerate_given(TesseraKmtAdapters *listed)
+static int driver_asked(int descriptor, unsigned long request, void *argument)
 {
-    for (unsigned int at = 0u; at < s_adapter_count; at += 1u)
+    TEST_ASSERT_EQUAL_INT(DRIVER, descriptor);
+    // the numbers that d3dkmthk.h of the kernel of WSL gives the three requests
+    if (request == 0xc0104714UL)
     {
-        listed->adapters[at].adapter = 100u + at;
-        listed->adapters[at].luid = (TesseraKmtLuid){.low = 5u + at, .high = 1};
+        // Explicit casts read the record of the request, and the address that it holds
+        TesseraDxgAdapters *const listed = (TesseraDxgAdapters *)argument;
+        TesseraDxgAdapter *const adapters = (TesseraDxgAdapter *)(embed_address)listed->adapters;
+        for (unsigned int at = 0u; (s_enumerate_status >= 0) && (at < s_adapter_count); at += 1u)
+        {
+            adapters[at].adapter = 100u + at;
+            adapters[at].luid = (TesseraDxgLuid){.low = 5u + at, .high = 1u};
+            s_adapters_open += 1;
+        }
+        listed->count = s_adapter_count;
+        return s_enumerate_status;
     }
-    listed->count = s_adapter_count;
-    return s_enumerate_status;
-}
-
-static int query_given(TesseraKmtVideoMemory *memory)
-{
-    memory->usage = memory->adapter * 10ULL;
-    return s_query_status;
-}
-
-static void *symbol_given(void *library, const char *name)
-{
-    TEST_ASSERT_EQUAL_PTR(&s_library, library);
-    if ((s_lacks != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .cap = 64u, .other = s_lacks}))
+    if (request == 0xc038470aUL)
     {
-        return EMBED_NULL;
+        TesseraDxgMemory *const memory = (TesseraDxgMemory *)argument;
+        TEST_ASSERT_EQUAL_UINT64(0ULL, memory->process);
+        memory->usage = memory->adapter * 10ULL;
+        return s_query_status;
     }
-    // Explicit casts give each function as the address that the system's loader gives
-    return cellul.eq(&(CatenaFinitaCfg){.src = name, .cap = 64u, .other = "D3DKMTEnumAdapters2"})
-               ? (void *)enumerate_given
-               : (void *)query_given;
+    TEST_ASSERT_EQUAL_HEX64(0xc0044715UL, request);
+    s_adapters_open -= 1;
+    return 0;
 }
+#endif
 
 // ---- the fixture ----
 
@@ -151,12 +158,14 @@ void setUp(void)
     cli_unity_begun();
     s_release = "6.8.0-generic";
     s_release_reads = 1;
-    s_opens_failed = 0;
-    s_lacks = EMBED_NULL;
-    s_closed = 0;
+#if defined(__linux__)
+    s_driver_opens = 1;
+    s_files_open = 0;
+    s_adapters_open = 0;
     s_enumerate_status = 0;
     s_query_status = 0;
     s_adapter_count = 1u;
+#endif
     s_processors = 8u;
     s_core_count = 4u;
     s_cores[0] = 0x11ULL;
@@ -192,7 +201,7 @@ void test_the_release_of_the_kernel_tells_a_paravirtual_device(void)
 void test_the_bytes_of_this_process_come_from_the_adapter_that_the_caller_names(void)
 {
     unsigned long long used = 9ULL;
-#if defined(_WIN32)
+#if !defined(__linux__)
     TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
     TEST_ASSERT_EQUAL_UINT64(0ULL, used);
 #else
@@ -205,27 +214,26 @@ void test_the_bytes_of_this_process_come_from_the_adapter_that_the_caller_names(
     TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
     TEST_ASSERT_FALSE(tessera_self_measure(77ULL, &used));
     TEST_ASSERT_EQUAL_UINT64(0ULL, used);
-    TEST_ASSERT_EQUAL_INT(4, s_closed);
+    // each sweep closed the driver and each adapter that it opened
+    TEST_ASSERT_EQUAL_INT(0, s_files_open);
+    TEST_ASSERT_EQUAL_INT(0, s_adapters_open);
 #endif
 }
 
-void test_no_bytes_are_read_where_dxcore_fails(void)
+void test_no_bytes_are_read_where_the_driver_fails(void)
 {
     unsigned long long used = 9ULL;
-#if !defined(_WIN32)
-    s_opens_failed = 1;
-    TEST_ASSERT_TRUE(tessera_self_measure(0ULL, &used));
-    s_opens_failed = 2;
+#if defined(__linux__)
+    s_query_status = -1;
     TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
-    s_query_status = 1;
-    TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
+    TEST_ASSERT_EQUAL_INT(0, s_adapters_open);
     s_adapter_count = 0u;
     TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
-    s_enumerate_status = 1;
+    s_adapter_count = 1u;
+    s_enumerate_status = -1;
     TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
-    s_lacks = "D3DKMTQueryVideoMemoryInfo";
-    TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
-    s_lacks = "D3DKMTEnumAdapters2";
+    TEST_ASSERT_EQUAL_INT(0, s_files_open);
+    s_driver_opens = 0;
 #endif
     TEST_ASSERT_FALSE(tessera_self_measure(0ULL, &used));
     TEST_ASSERT_EQUAL_UINT64(0ULL, used);

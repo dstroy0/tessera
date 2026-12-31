@@ -5,46 +5,66 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tessera.h"
 
-#define TESSERA_SELF_ADAPTERS 16u
-#define TESSERA_SELF_LOCAL_SEGMENTS 0
+#if defined(__linux__)
+#include "platform/posix/posix_kernel.h"
+#endif
+
 #define TESSERA_SELF_CORES 64u
 #define TESSERA_SELF_RESERVED_CORES 2ULL
 
-// dxcore's kernel-mode thunks, arranged as d3dkmthk.h positions them out
+#if defined(__linux__)
+// the most adapters that one enumeration takes
+#define TESSERA_SELF_ADAPTERS 16u
+// the group of the segments of the device's own memory
+#define TESSERA_SELF_LOCAL_SEGMENTS 0u
+#define TESSERA_SELF_DRIVER "/dev/dxg"
+
+// The records of the driver of a paravirtual device of WSL, as d3dkmthk.h of the kernel of WSL lays them
 typedef struct
 {
     unsigned int low;
-    int high;
-} TesseraKmtLuid;
+    unsigned int high;
+} TesseraDxgLuid;
 
 typedef struct
 {
     unsigned int adapter;
-    TesseraKmtLuid luid;
+    TesseraDxgLuid luid;
     unsigned int sources;
-    int precise_present_regions;
-} TesseraKmtAdapter;
+    unsigned int move_regions;
+} TesseraDxgAdapter;
 
 typedef struct
 {
     unsigned int count;
-    TesseraKmtAdapter *adapters;
-} TesseraKmtAdapters;
+    unsigned int reserved;
+    unsigned long long adapters;
+} TesseraDxgAdapters;
 
 typedef struct
 {
-    void *process;
+    unsigned long long process;
     unsigned int adapter;
-    int segment_group;
+    unsigned int segment_group;
     unsigned long long budget;
     unsigned long long usage;
     unsigned long long reservation;
     unsigned long long available;
     unsigned int physical_adapter;
-} TesseraKmtVideoMemory;
+} TesseraDxgMemory;
 
-typedef int (*TesseraKmtEnumerate)(TesseraKmtAdapters *adapters);
-typedef int (*TesseraKmtQuery)(TesseraKmtVideoMemory *memory);
+// A request of the driver, which reads its record and writes it. Its number holds the size of the record, the type 0x47
+// of the driver and the number of the call
+#define TESSERA_DXG_REQUEST(call_, type_)                                                                              \
+    ((3UL << 30u) | ((unsigned long)EMBED_SIZEOF(type_) << 16u) | (0x47UL << 8u) | (call_))
+#define TESSERA_DXG_ADAPTERS TESSERA_DXG_REQUEST(0x14UL, TesseraDxgAdapters)
+#define TESSERA_DXG_MEMORY TESSERA_DXG_REQUEST(0x0aUL, TesseraDxgMemory)
+#define TESSERA_DXG_CLOSE TESSERA_DXG_REQUEST(0x15UL, unsigned int)
+
+_Static_assert((EMBED_SIZEOF(TesseraDxgAdapter) == 20u) && (EMBED_SIZEOF(TesseraDxgAdapters) == 16u) &&
+                   (EMBED_SIZEOF(TesseraDxgMemory) == 56u),
+               "tessera: the records of the driver have the sizes that the kernel of WSL gives them");
+#endif
 
 int tessera_self_paravirtual(void)
 {
@@ -70,53 +90,64 @@ int tessera_self_paravirtual(void)
 #endif
 }
 
+#if defined(__linux__)
+// The place in `adapters` of the adapter whose LUID is `luid`, or of the only one where `luid` is 0. -1 where none is it
+static int tessera_self_chosen(const TesseraDxgAdapter *adapters, unsigned int count, unsigned long long luid)
+{
+    if (luid == 0ULL)
+    {
+        return (count == 1u) ? 0 : -1;
+    }
+    int chosen = -1;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned long long named = ((unsigned long long)adapters[at].luid.high << 32u) | adapters[at].luid.low;
+        // a place below the most adapters fits an int
+        chosen = (named == luid) ? (int)at : chosen;
+    }
+    return chosen;
+}
+#endif
+
 int tessera_self_measure(unsigned long long luid, unsigned long long *used)
 {
     *used = 0ULL;
-#if defined(_WIN32)
-    (void)luid;
-    return 0;
-#else
-    // the dedicated bytes of this process on the adapter: the adapter whose LUID the caller gives, or the only adapter
-    // there is
-    void *library = platform_library_opened("libdxcore.so");
-    library = (library != EMBED_NULL) ? library : platform_library_opened("/usr/lib/wsl/lib/libdxcore.so");
-    if (library == EMBED_NULL)
+#if defined(__linux__)
+    // The dedicated bytes of this process on the adapter: the adapter whose LUID the caller gives, or the only adapter
+    // there is. The driver answers a process about itself alone, and it answers each thread of the process
+    const int driver = kernel_open(TESSERA_SELF_DRIVER, KERNEL_O_RDWR | KERNEL_O_CLOEXEC, 0u);
+    if (driver < 0)
     {
         return 0;
     }
-    // the address of each symbol is the function that the library exports under that name
-    TesseraKmtEnumerate enumerate = EMBED_NULL;
-    TesseraKmtQuery query = EMBED_NULL;
-    *(void **)&enumerate = platform_library_symbol(library, "D3DKMTEnumAdapters2");
-    *(void **)&query = platform_library_symbol(library, "D3DKMTQueryVideoMemoryInfo");
-    TesseraKmtAdapter adapters[TESSERA_SELF_ADAPTERS];
+    TesseraDxgAdapter adapters[TESSERA_SELF_ADAPTERS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = adapters, .bytes = EMBED_SIZEOF(adapters), .val = 0);
-    TesseraKmtAdapters listed = {TESSERA_SELF_ADAPTERS, adapters};
-    int ok = (enumerate != EMBED_NULL) && (query != EMBED_NULL) && (enumerate(&listed) == 0) && (listed.count != 0u);
-    int chosen = -1;
-    for (unsigned int at = 0u; ok && (at < listed.count); at += 1u)
+    // Explicit casts give the driver the address of the records as the number that it takes
+    TesseraDxgAdapters listed = {TESSERA_SELF_ADAPTERS, 0u, (unsigned long long)(embed_address)adapters};
+    const int enumerated = kernel_ioctl(driver, TESSERA_DXG_ADAPTERS, &listed) >= 0;
+    const unsigned int count =
+        !enumerated ? 0u : ((listed.count < TESSERA_SELF_ADAPTERS) ? listed.count : TESSERA_SELF_ADAPTERS);
+    const int chosen = tessera_self_chosen(adapters, count, luid);
+    int ok = 0;
+    if (chosen >= 0)
     {
-        // the LUID's high part is a signed long whose bits form the upper word
-        const unsigned long long named =
-            ((unsigned long long)(unsigned int)adapters[at].luid.high << 32u) | adapters[at].luid.low;
-        // an adapter index below sixteen fits an int
-        chosen = ((luid != 0ULL) && (named == luid)) ? (int)at : chosen;
-    }
-    chosen = ((chosen < 0) && (luid == 0ULL) && (listed.count == 1u)) ? 0 : chosen;
-    ok = ok && (chosen >= 0);
-    if (ok)
-    {
-        TesseraKmtVideoMemory memory;
+        TesseraDxgMemory memory;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &memory, .bytes = EMBED_SIZEOF(memory), .val = 0);
-        memory.process = EMBED_NULL;
         memory.adapter = adapters[chosen].adapter;
         memory.segment_group = TESSERA_SELF_LOCAL_SEGMENTS;
-        ok = query(&memory) == 0;
+        ok = kernel_ioctl(driver, TESSERA_DXG_MEMORY, &memory) >= 0;
         *used = ok ? memory.usage : 0ULL;
     }
-    platform_library_closed(library);
+    // the enumeration opened each adapter for this process, and a sweep leaves none open
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        (void)kernel_ioctl(driver, TESSERA_DXG_CLOSE, &adapters[at].adapter);
+    }
+    (void)kernel_close(driver);
     return ok;
+#else
+    (void)luid;
+    return 0;
 #endif
 }
 

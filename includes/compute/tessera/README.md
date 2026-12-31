@@ -106,6 +106,16 @@ tessera_daemon [--service] --idle <microseconds|never> --state <folder>
 Only one daemon runs. On Windows a second daemon's pipe fails at birth (`FILE_FLAG_FIRST_PIPE_INSTANCE`). On Linux a
 second daemon can't take the lock file.
 
+**A daemon that dies leaves its jobs to the next one.** Its folder holds the file `running`, a sealed record of each job
+that runs. The daemon writes the file before a job hears that it is admitted. A new daemon reads it as it starts. It
+keeps the reservation of each job whose process still runs, and gives it back once that process ends. A process that took
+the pid of another has a start time of its own, and its job does not count. A file whose seal does not verify names no
+job, and the daemon says so and goes on.
+
+**A crash records no peak.** A job that crashed ran a part of itself. `tessera_run` releases such a job through
+`tessera_job_release_crashed`, and the peak of the last whole run stays. A command crashed where a signal ended it, or a
+fault on Windows.
+
 **A stop is graceful.** SIGTERM or SIGINT asks the daemon to stop on Linux and macOS, and the service manager's stop
 asks it on Windows. From then on it admits no new job and takes no new connection. A client that asks then errs. The
 jobs that it holds run on, and it admits those that wait as room frees. It ends once it holds no job and each peer
@@ -445,11 +455,10 @@ from a scratch index, then `git archive`. The Linux build holds to these:
 - The daemon uses its own string table, and each ticket names its signum.
 
 **Under WSL each job reports its own bytes.** WSL reaches the device through the Windows driver, and its NVML lists
-no process's memory, and dxcore's `D3DKMTQueryVideoMemoryInfo` answers only for the calling process (asked about
-another it returns `0xC000000D`). So on a paravirtual kernel (`tessera_self_paravirtual`, from
+no process's memory. The driver of the kernel, `/dev/dxg`, answers a process about itself alone. So on a paravirtual kernel (`tessera_self_paravirtual`, from
 `/proc/sys/kernel/osrelease`) the daemon's measure opens in **reported** mode and measures no pid. Each admitted
-client starts a thread that reads its own process's device bytes through dxcore (`tessera_self_measure` in
-`tessera_self.c`, `libdxcore.so` loaded at run time) and sends them every sweep as a `TESSERA_ASK_MEASURED` frame. It
+client starts a thread that reads its own process's device bytes from that driver (`tessera_self_measure` in
+`tessera_self.c`). The read is three requests of the kernel and needs no library. The thread sends the bytes every sweep as a `TESSERA_ASK_MEASURED` frame. It
 sends one last reading before its release. The daemon applies each one exactly as it would a pid measurement:
 growth, the peak retained, the wake. A daemon in reported mode ignores these frames from any job but the sender's own.
 
@@ -557,6 +566,6 @@ answer.
 
 - A native Linux run, measuring by pid through NVML, including a container's job. This machine has no native Linux
   NVIDIA driver.
-- A container on WSL reports its own bytes only when dxcore is mounted into it (`--gpus`). The probe above had
+- A container on WSL reports its own bytes only when `/dev/dxg` is in it (`--gpus`). The probe above had
   none.
 - A job from WSL can't use the Windows daemon, which could measure it by the Windows pid.
