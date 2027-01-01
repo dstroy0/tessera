@@ -228,15 +228,15 @@ def library_archive(folder):
     return os.path.join(ROOT, "build", "cli", folder, "lib" + harness_unity.program_name(ROOT, "cli") + ".a")
 
 
-def suite_library_built(target, env):
+def suite_library_built(target, env, suffix=""):
     """The library of the suites of a repository with no command line, built through the support of export. Its path, or None
-    where the build failed."""
+    where the build failed. `suffix` ends the folder of the library."""
     script = os.path.join(harness_unity.support_folder(ROOT), "suite_library.sh").replace("\\", "/")
     code = streamed([bash(), script, "."], env=env)
     if code != 0:
         print("the build of the suites' library ended with %d" % code, flush=True)
         return None
-    return os.path.join(ROOT, "build", "suites", target, "libsuites.a")
+    return os.path.join(ROOT, "build", "suites", target + suffix, "libsuites.a")
 
 
 def cmd_cli_test(a):
@@ -278,9 +278,9 @@ def coverage_env():
 
 def coverage_library_built(target, window):
     """impero's library built for coverage for `target`, and the window's archive where `window` is true: impero's
-    archive, or None where a build failed. A tree with no command line gets the library of its suites, with no counters."""
+    archive, or None where a build failed. A tree with no command line gets the library of its suites."""
     if not os.path.isfile(os.path.join(ROOT, CLI_BUILD)):
-        return suite_library_built(target, dict(os.environ))
+        return suite_library_built(target, coverage_env(), "-coverage")
     if streamed([bash(), CLI_BUILD, "library", target], env=coverage_env()) != 0:
         return None
     if window and (streamed([bash(), CLI_BUILD, "window-library", target], env=coverage_env()) != 0):
