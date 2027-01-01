@@ -1095,3 +1095,9 @@ number	source
 0x0446	deps/base/utils/test/includes/formats/test_claimed_records/unity_runner.c
 0x0447	deps/base/utils/test/includes/formats/test_claimed_sizes/test_claimed_sizes.c
 0x0448	deps/base/utils/test/includes/formats/test_claimed_sizes/unity_runner.c
+0x0449	deps/base/utils/test/includes/formats/pdf/test_pdf_layers/test_pdf_layers.c
+0x044a	deps/base/utils/test/includes/formats/pdf/test_pdf_layers/unity_runner.c
+0x044b	deps/export/utils/test/includes/graphics/font/test_font_limits/test_font_limits.c
+0x044c	deps/export/utils/test/includes/graphics/font/test_font_limits/unity_runner.c
+0x044d	deps/export/utils/test/includes/platform/posix/linux/test_linux_picker/test_linux_picker.c
+0x044e	deps/export/utils/test/includes/platform/posix/linux/test_linux_picker/unity_runner.c
